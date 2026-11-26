@@ -29,6 +29,7 @@
 #include <set>
 #include <string_view>
 #include <vector>
+#include <atomic>
 
 #include "LibertyClass.hh"
 #include "Network.hh"
@@ -276,7 +277,7 @@ protected:
   NetSet constant_nets_[2]{NetSet(this), NetSet(this)};  // LogicValue::zero/one
   LinkNetworkFunc link_func_;
   CellNetworkViewMap cell_network_view_map_;
-  static ObjectId object_id_;
+  static std::atomic<ObjectId> object_id_;
 
 private:
   friend class ConcreteLibertyLibraryIterator;
