@@ -1471,6 +1471,52 @@ Power::findInternalPower(const Instance *inst,
   delete pin_iter;
 }
 
+// Return true if conditional internal_power groups cover the given
+// (related_port, related_pg_pin, rf) transition.
+static bool
+hasConditionalInternalPowerForRf(const InternalPowerPtrSeq &internal_pwrs,
+                                 const LibertyPort *related_port,
+                                 const LibertyPort *related_pg_pin,
+                                 const RiseFall *rf)
+{
+  for (const InternalPower *other : internal_pwrs) {
+    if (other->when()
+        && other->relatedPort() == related_port
+        && other->relatedPgPin() == related_pg_pin
+        && other->model(rf).model() != nullptr)
+      return true;
+  }
+  return false;
+}
+
+// Return true if an internal_power group is active for the given RiseFall:
+// it defines a model for rf, and if unconditional it is not superseded by a
+// conditional group with the same (related_port, related_pg_pin, rf).
+static bool
+isInternalPowerActiveForRf(const InternalPowerPtrSeq &internal_pwrs,
+                           const InternalPower *pwr,
+                           const RiseFall *rf)
+{
+  if (pwr->model(rf).model() == nullptr)
+    return false;
+  if (!pwr->when()
+      && hasConditionalInternalPowerForRf(internal_pwrs, pwr->relatedPort(),
+                                          pwr->relatedPgPin(), rf))
+    return false;
+  return true;
+}
+
+static bool
+isInternalPowerActive(const InternalPowerPtrSeq &internal_pwrs,
+                      const InternalPower *pwr)
+{
+  for (const RiseFall *rf : RiseFall::range()) {
+    if (isInternalPowerActiveForRf(internal_pwrs, pwr, rf))
+      return true;
+  }
+  return false;
+}
+
 void
 Power::findInputInternalPower(const Pin *pin,
                               LibertyPort *port,
@@ -1497,14 +1543,19 @@ Power::findInputInternalPower(const Pin *pin,
       Vertex *vertex = graph_->pinLoadVertex(pin);
       float internal = 0.0;
       for (const InternalPower *pwr : internal_pwrs) {
+        if (!isInternalPowerActive(internal_pwrs, pwr))
+          continue;
         LibertyPort *related_pg_pin = pwr->relatedPgPin();
         float energy = 0.0;
         int rf_count = 0;
         for (const RiseFall *rf : RiseFall::range()) {
           float slew = getSlew(vertex, rf, scene);
           if (!delayInf(slew, this)) {
-            float table_energy = pwr->power(rf, pvt, slew, load_cap);
-            energy += table_energy;
+            // Keep rf_count consistent across both edges so a partially
+            // superseded unconditional group contributes 0 on the covered edge
+            // instead of doubling the uncovered edge's energy.
+            if (isInternalPowerActiveForRf(internal_pwrs, pwr, rf))
+              energy += pwr->power(rf, pvt, slew, load_cap);
             rf_count++;
           }
         }
@@ -1573,29 +1624,54 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
   const LibertyPort *to_scene_port = to_port->scenePort(scene, min_max);
   FuncExpr *func = to_port->function();
 
-  std::map<LibertyPort *, float> pg_duty_sum;
-  for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
+  const InternalPowerPtrSeq &internal_pwrs =
+      scene_cell->internalPowers(to_scene_port);
+  std::array<std::map<LibertyPort *, float>, RiseFall::index_count> pg_duty_sum;
+  for (const InternalPower *pwr : internal_pwrs) {
     const LibertyPort *from_scene_port = pwr->relatedPort();
     if (from_scene_port) {
+      std::array<bool, RiseFall::index_count> active_rf{};
+      bool any_active = false;
+      for (const RiseFall *to_rf : RiseFall::range()) {
+        if (isInternalPowerActiveForRf(internal_pwrs, pwr, to_rf)) {
+          active_rf[to_rf->index()] = true;
+          any_active = true;
+        }
+      }
+      if (!any_active)
+        continue;
       const Pin *from_pin = findLinkPin(inst, from_scene_port);
       float from_density = findActivity(from_pin).density();
       float duty = findInputDuty(inst, func, pwr);
       LibertyPort *related_pg_pin = pwr->relatedPgPin();
-      // Note related_pg_pin may be null.
-      pg_duty_sum[related_pg_pin] += from_density * duty;
+      for (const RiseFall *to_rf : RiseFall::range()) {
+        if (active_rf[to_rf->index()])
+          // Note related_pg_pin may be null.
+          pg_duty_sum[to_rf->index()][related_pg_pin] += from_density * duty;
+      }
     }
   }
 
   debugPrint(debug_, "power", 2,
              "             when act/ns  duty  wgt   energy    power");
   float internal = 0.0;
-  for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
+  for (const InternalPower *pwr : internal_pwrs) {
+    std::array<bool, RiseFall::index_count> active_rf{};
+    bool any_active = false;
+    for (const RiseFall *to_rf : RiseFall::range()) {
+      if (isInternalPowerActiveForRf(internal_pwrs, pwr, to_rf)) {
+        active_rf[to_rf->index()] = true;
+        any_active = true;
+      }
+    }
+    if (!any_active)
+      continue;
     FuncExpr *when = pwr->when();
     LibertyPort *related_pg_pin = pwr->relatedPgPin();
+    const LibertyPort *from_scene_port = pwr->relatedPort();
     float duty = findInputDuty(inst, func, pwr);
     Vertex *from_vertex = nullptr;
     bool positive_unate = true;
-    const LibertyPort *from_scene_port = pwr->relatedPort();
     const Pin *from_pin = nullptr;
     if (from_scene_port) {
       positive_unate = isPositiveUnate(scene_cell, from_scene_port, to_scene_port);
@@ -1603,36 +1679,44 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
       if (from_pin)
         from_vertex = graph_->pinLoadVertex(from_pin);
     }
+    float from_density = from_pin ? findActivity(from_pin).density() : 0.0;
+    float weighted_energy = 0.0;
     float energy = 0.0;
+    float weight_sum = 0.0;
     int rf_count = 0;
     for (const RiseFall *to_rf : RiseFall::range()) {
       // Use unateness to find from_rf.
       const RiseFall *from_rf = positive_unate ? to_rf : to_rf->opposite();
       float slew = from_vertex
         ? getSlew(from_vertex, from_rf, scene)
-	: 0.0;
+        : 0.0;
       if (!delayInf(slew, this)) {
-	float table_energy = pwr->power(to_rf, pvt, slew, load_cap);
-	energy += table_energy;
-	rf_count++;
+        if (active_rf[to_rf->index()]) {
+          float table_energy = pwr->power(to_rf, pvt, slew, load_cap);
+          float rf_weight = 0.0;
+          const auto &rf_duty_map = pg_duty_sum[to_rf->index()];
+          auto duty_sum_iter = rf_duty_map.find(related_pg_pin);
+          if (duty_sum_iter != rf_duty_map.end()
+              && duty_sum_iter->second != 0.0
+              && from_pin)
+            rf_weight = from_density * duty / duty_sum_iter->second;
+          energy += table_energy;
+          weight_sum += rf_weight;
+          weighted_energy += rf_weight * table_energy;
+        }
+        rf_count++;
       }
     }
-    if (rf_count)
-      energy /= rf_count;  // average non-inf energies
-    auto duty_sum_iter = pg_duty_sum.find(related_pg_pin);
-    float weight = 0.0;
-    if (duty_sum_iter != pg_duty_sum.end()) {
-      float duty_sum = duty_sum_iter->second;
-      if (duty_sum != 0.0 && from_pin) {
-        float from_density = findActivity(from_pin).density();
-        weight = from_density * duty / duty_sum;
-      }
+    if (rf_count) {
+      energy /= rf_count;
+      weight_sum /= rf_count;
+      weighted_energy /= rf_count;
     }
-    float port_internal = weight * energy * to_activity.density();
+    float port_internal = weighted_energy * to_activity.density();
     debugPrint(debug_, "power", 2, "{} -> {} {}  {:.3f} {:.3f} {:.3f} {:9.2e} {:9.2e} {}",
                from_scene_port ? from_scene_port->name() : "-", to_port->name(),
                when ? when->to_string() : "", to_activity.density() * 1e-9,
-               duty, weight, energy, port_internal,
+               duty, weight_sum, energy, port_internal,
                related_pg_pin ? related_pg_pin->name() : "no pg_pin");
     internal += port_internal;
   }
