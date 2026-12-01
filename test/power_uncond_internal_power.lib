@@ -1,0 +1,195 @@
+library (power_uncond_internal_power) {
+  technology (cmos);
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  capacitive_load_unit (1, pf);
+  leakage_power_unit : "1pW";
+  nom_process : 1.0;
+  nom_temperature : 25.0;
+  nom_voltage : 1.0;
+  default_fanout_load : 1.0;
+  default_inout_pin_cap : 1.0;
+  default_input_pin_cap : 1.0;
+  default_output_pin_cap : 0.0;
+  input_threshold_pct_rise : 50;
+  input_threshold_pct_fall : 50;
+  output_threshold_pct_rise : 50;
+  output_threshold_pct_fall : 50;
+  slew_lower_threshold_pct_rise : 20;
+  slew_upper_threshold_pct_rise : 80;
+  slew_lower_threshold_pct_fall : 20;
+  slew_upper_threshold_pct_fall : 80;
+  power_lut_template (p1) {
+    variable_1 : input_transition_time;
+    index_1 ("0.1");
+  }
+  power_lut_template (p2) {
+    variable_1 : input_transition_time;
+    variable_2 : total_output_net_capacitance;
+    index_1 ("0.1");
+    index_2 ("0.01");
+  }
+  lu_table_template (d2) {
+    variable_1 : input_net_transition;
+    variable_2 : total_output_net_capacitance;
+    index_1 ("0.1");
+    index_2 ("0.01");
+  }
+
+  cell (TEST_DFF) {
+    area : 1.0;
+    ff (IQ, IQN) {
+      clocked_on : "CLK";
+      next_state : "D";
+    }
+    pin (CLK) {
+      direction : input;
+      clock : true;
+      capacitance : 0.001;
+      internal_power () {
+        when : "D * Q";
+        rise_power (p1) { values ("16.0"); }
+        fall_power (p1) { values ("16.0"); }
+      }
+      internal_power () {
+        when : "D * !Q";
+        rise_power (p1) { values ("12.0"); }
+        fall_power (p1) { values ("12.0"); }
+      }
+      internal_power () {
+        when : "!D * Q";
+        rise_power (p1) { values ("18.0"); }
+        fall_power (p1) { values ("18.0"); }
+      }
+      internal_power () {
+        when : "!D * !Q";
+        rise_power (p1) { values ("10.0"); }
+        fall_power (p1) { values ("10.0"); }
+      }
+      internal_power () {
+        rise_power (p1) { values ("15.0"); }
+        fall_power (p1) { values ("15.0"); }
+      }
+    }
+    pin (D) {
+      direction : input;
+      capacitance : 0.001;
+    }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      timing () {
+        related_pin : "CLK";
+        timing_type : rising_edge;
+        cell_rise (d2) { values ("0.1"); }
+        cell_fall (d2) { values ("0.1"); }
+        rise_transition (d2) { values ("0.1"); }
+        fall_transition (d2) { values ("0.1"); }
+      }
+    }
+  }
+
+  cell (TEST_A21O) {
+    area : 1.0;
+    pin (A1) { direction : input; capacitance : 0.001; }
+    pin (A2) { direction : input; capacitance : 0.001; }
+    pin (B1) { direction : input; capacitance : 0.001; }
+    pin (X) {
+      direction : output;
+      function : "(A1 * A2) + B1";
+      timing () {
+        related_pin : "A1";
+        cell_rise (d2) { values ("0.1"); }
+        cell_fall (d2) { values ("0.1"); }
+        rise_transition (d2) { values ("0.1"); }
+        fall_transition (d2) { values ("0.1"); }
+      }
+      timing () {
+        related_pin : "A2";
+        cell_rise (d2) { values ("0.1"); }
+        cell_fall (d2) { values ("0.1"); }
+        rise_transition (d2) { values ("0.1"); }
+        fall_transition (d2) { values ("0.1"); }
+      }
+      timing () {
+        related_pin : "B1";
+        cell_rise (d2) { values ("0.1"); }
+        cell_fall (d2) { values ("0.1"); }
+        rise_transition (d2) { values ("0.1"); }
+        fall_transition (d2) { values ("0.1"); }
+      }
+      internal_power () {
+        related_pin : "B1";
+        when : "A1 * !A2";
+        rise_power (p2) { values ("30.0"); }
+        fall_power (p2) { values ("30.0"); }
+      }
+      internal_power () {
+        related_pin : "B1";
+        when : "!A1 * A2";
+        rise_power (p2) { values ("20.0"); }
+        fall_power (p2) { values ("20.0"); }
+      }
+      internal_power () {
+        related_pin : "B1";
+        when : "!A1 * !A2";
+        rise_power (p2) { values ("10.0"); }
+        fall_power (p2) { values ("10.0"); }
+      }
+      internal_power () {
+        related_pin : "B1";
+        rise_power (p2) { values ("100.0"); }
+        fall_power (p2) { values ("100.0"); }
+      }
+    }
+  }
+
+  cell (SPLIT_RF_BUF) {
+    area : 1.0;
+    pin (A) {
+      direction : input;
+      capacitance : 0.001;
+      internal_power () {
+        when : "EN";
+        rise_power (p1) { values ("10.0"); }
+      }
+      internal_power () {
+        when : "!EN";
+        rise_power (p1) { values ("10.0"); }
+      }
+      internal_power () {
+        rise_power (p1) { values ("10.0"); }
+        fall_power (p1) { values ("10.0"); }
+      }
+    }
+    pin (EN) { direction : input; capacitance : 0.001; }
+    pin (Y) {
+      direction : output;
+      function : "A";
+      timing () {
+        related_pin : "A";
+        cell_rise (d2) { values ("0.1"); }
+        cell_fall (d2) { values ("0.1"); }
+        rise_transition (d2) { values ("0.1"); }
+        fall_transition (d2) { values ("0.1"); }
+      }
+      internal_power () {
+        related_pin : "A";
+        when : "EN";
+        rise_power (p2) { values ("20.0"); }
+      }
+      internal_power () {
+        related_pin : "A";
+        when : "!EN";
+        rise_power (p2) { values ("20.0"); }
+      }
+      internal_power () {
+        related_pin : "A";
+        rise_power (p2) { values ("20.0"); }
+        fall_power (p2) { values ("20.0"); }
+      }
+    }
+  }
+}
