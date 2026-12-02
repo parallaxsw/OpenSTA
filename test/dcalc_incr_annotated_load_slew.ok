@@ -1,12 +1,6 @@
 u2/A ^ 36.96:41.11 v 29.76:32.90
 u3/A ^ 36.96:41.11 v 29.76:32.90
 u2/Y ^ 8.47:9.03 v 7.97:8.52
-delay_calc: delay invalid u2/A
-delay_calc: find delays to level 16777215
-delay_calc: find delays u2/A (INVx2_ASAP7_75t_R)
-delay_calc: find delays u2/Y (INVx2_ASAP7_75t_R)
-delay_calc: find delays out2 (top)
-delay_calc: found 3 delays
 u2/A ^ 36.96:200.00 v 29.76:200.00
 u3/A ^ 36.96:41.11 v 29.76:32.90
 u2/Y ^ 8.47:24.82 v 7.97:22.88
