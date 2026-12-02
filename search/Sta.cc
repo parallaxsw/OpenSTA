@@ -4391,7 +4391,7 @@ Sta::setAnnotatedSlew(const Pin *pin,
           graph_->setSlew(vertex, rf1, ap_index, slew);
       }
     }
-    graph_delay_calc_->delayInvalid(vertex);
+    delaysInvalidFrom(vertex);
   });
 }
 
