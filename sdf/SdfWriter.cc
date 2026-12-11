@@ -48,6 +48,8 @@
 
 namespace sta {
 
+using SdfDelays = std::array<MinMaxFloatValues, Transition::index_count>;
+
 class SdfWriter : public StaState
 {
 public:
@@ -101,7 +103,11 @@ protected:
   void writePeriodCheck(const Pin *pin,
                         float min_period);
   std::string_view sdfEdge(const Transition *tr);
+  void sdfDelays(const Edge *edge,
+                 SdfDelays &sdf_delays,
+                 size_t &sdf_index_max);
   void writeArcDelays(Edge *edge);
+  const Edge *findTristateDisableEdge(const Edge *enable_edge);
   void writeSdfTriple(RiseFallMinMax &delays,
                       const RiseFall *rf);
   void writeSdfTriple(float min,
@@ -406,38 +412,72 @@ SdfWriter::writeIopathTrailer()
 void
 SdfWriter::writeArcDelays(Edge *edge)
 {
-  RiseFallMinMax delays;
-  TimingArcSet *arc_set = edge->timingArcSet();
-  for (TimingArc *arc : arc_set->arcs()) {
-    const RiseFall *rf = arc->toEdge()->asRiseFall();
-    const ArcDelay &min_delay = graph_->arcDelay(edge, arc, arc_delay_min_index_);
-    delays.setValue(rf, MinMax::min(), delayAsFloat(min_delay, MinMax::min(), this));
+  SdfDelays sdf_delays;
+  size_t sdf_index_max = 0;
+  for (auto &delay : sdf_delays)
+    delay.clear();
 
-    const ArcDelay &max_delay = graph_->arcDelay(edge, arc, arc_delay_max_index_);
-    delays.setValue(rf, MinMax::max(), delayAsFloat(max_delay, MinMax::max(), this));
+  sdfDelays(edge, sdf_delays, sdf_index_max);
+
+  if (edge->role() == TimingRole::tristateEnable()) {
+    const Edge *disable_edge = findTristateDisableEdge(edge);
+    if (disable_edge)
+      sdfDelays(disable_edge, sdf_delays, sdf_index_max);
   }
 
-  if (delays.hasValue(RiseFall::rise(), MinMax::min())
-      && delays.hasValue(RiseFall::fall(), MinMax::min())) {
-    // Rise and fall.
-    writeSdfTriple(delays, RiseFall::rise());
-    // Merge rise/fall values if they are the same.
-    if (!(fuzzyEqual(delays.value(RiseFall::rise(), MinMax::min()),
-                     delays.value(RiseFall::fall(), MinMax::min()))
-          && fuzzyEqual(delays.value(RiseFall::rise(), MinMax::max()),
-                        delays.value(RiseFall::fall(),MinMax::max())))) {
-      sta::print(stream_, " ");
-      writeSdfTriple(delays, RiseFall::fall());
+  if (sdf_index_max == 1
+      && MinMaxFloatValues::isZero(&sdf_delays[Transition::rise()->index()])
+      && MinMaxFloatValues::isZero(&sdf_delays[Transition::fall()->index()]))
+    writeSdfTriple(0.0, 0.0);
+  else {
+    for (size_t sdf_index = 0; sdf_index <= sdf_index_max; sdf_index++) {
+      MinMaxFloatValues &mm_delays = sdf_delays[sdf_index];
+
+      if (sdf_index > 0)
+        sta::print(stream_, " ");
+      if (mm_delays.hasValue(MinMax::min()))
+        writeSdfTriple(mm_delays.value(MinMax::min()),
+                       mm_delays.value(MinMax::max()));
+      else
+        sta::print(stream_, "()");
     }
   }
-  else if (delays.hasValue(RiseFall::rise(), MinMax::min()))
-    // Rise only.
-    writeSdfTriple(delays, RiseFall::rise());
-  else if (delays.hasValue(RiseFall::fall(), MinMax::min())) {
-    // Fall only.
-    sta::print(stream_, "() ");
-    writeSdfTriple(delays, RiseFall::fall());
+}
+
+void
+SdfWriter::sdfDelays(const Edge *edge,
+                     SdfDelays &sdf_delays,
+                     size_t &sdf_index_max)
+{
+  TimingArcSet *arc_set = edge->timingArcSet();
+  for (TimingArc *arc : arc_set->arcs()) {
+    const Transition *tr = arc->toEdge();
+    size_t sdf_index = tr->sdfTripleIndex();
+    MinMaxFloatValues &mm_delays = sdf_delays[sdf_index];
+    sdf_index_max = std::max(sdf_index_max, sdf_index);
+    const ArcDelay &min_delay = graph_->arcDelay(edge, arc, arc_delay_min_index_);
+    mm_delays.setValue(MinMax::min(), delayAsFloat(min_delay, MinMax::min(), this));
+
+    const ArcDelay &max_delay = graph_->arcDelay(edge, arc, arc_delay_max_index_);
+    mm_delays.setValue(MinMax::max(), delayAsFloat(max_delay, MinMax::max(), this));
   }
+}
+
+const Edge *
+SdfWriter::findTristateDisableEdge(const Edge *enable_edge)
+{
+  const std::string &sdf_cond = enable_edge->timingArcSet()->sdfCond();
+  Vertex *from = enable_edge->from(graph_);
+  Vertex *to = enable_edge->to(graph_);
+  VertexOutEdgeIterator edge_iter(from, graph_);
+  while (edge_iter.hasNext()) {
+    Edge *edge = edge_iter.next();
+    if (edge->to(graph_) == to
+        && edge->role() == TimingRole::tristateDisable()
+        && edge->timingArcSet()->sdfCond() == sdf_cond)
+      return edge;
+  }
+  return nullptr;
 }
 
 void
