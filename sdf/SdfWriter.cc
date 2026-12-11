@@ -34,7 +34,6 @@
 #include "Graph.hh"
 #include "GraphDelayCalc.hh"
 #include "Liberty.hh"
-#include "MinMaxValues.hh"
 #include "Network.hh"
 #include "Scene.hh"
 #include "Sdc.hh"
@@ -48,7 +47,21 @@
 
 namespace sta {
 
-using SdfDelays = std::array<MinMaxFloatValues, Transition::index_count>;
+class MinMaxFloat
+{
+public:
+  static bool isZero(const MinMaxFloat &mm_float)
+  {
+    return mm_float.exists
+      && mm_float.values[MinMax::minIndex()] == 0.0
+      && mm_float.values[MinMax::maxIndex()] == 0.0;
+  }
+
+  std::array<float, MinMax::index_count> values;
+  bool exists;
+};
+
+using SdfDelays = std::array<MinMaxFloat, Transition::index_count>;
 
 class SdfWriter : public StaState
 {
@@ -415,7 +428,7 @@ SdfWriter::writeArcDelays(Edge *edge)
   SdfDelays sdf_delays;
   size_t sdf_index_max = 0;
   for (auto &delay : sdf_delays)
-    delay.clear();
+    delay.exists = false;
 
   sdfDelays(edge, sdf_delays, sdf_index_max);
 
@@ -426,18 +439,18 @@ SdfWriter::writeArcDelays(Edge *edge)
   }
 
   if (sdf_index_max == 1
-      && MinMaxFloatValues::isZero(&sdf_delays[Transition::rise()->index()])
-      && MinMaxFloatValues::isZero(&sdf_delays[Transition::fall()->index()]))
+      && MinMaxFloat::isZero(sdf_delays[Transition::rise()->index()])
+      && MinMaxFloat::isZero(sdf_delays[Transition::fall()->index()]))
     writeSdfTriple(0.0, 0.0);
   else {
     for (size_t sdf_index = 0; sdf_index <= sdf_index_max; sdf_index++) {
-      MinMaxFloatValues &mm_delays = sdf_delays[sdf_index];
+      MinMaxFloat &mm_delays = sdf_delays[sdf_index];
 
       if (sdf_index > 0)
         sta::print(stream_, " ");
-      if (mm_delays.hasValue(MinMax::min()))
-        writeSdfTriple(mm_delays.value(MinMax::min()),
-                       mm_delays.value(MinMax::max()));
+      if (mm_delays.exists)
+        writeSdfTriple(mm_delays.values[MinMax::minIndex()],
+                       mm_delays.values[MinMax::maxIndex()]);
       else
         sta::print(stream_, "()");
     }
@@ -453,13 +466,14 @@ SdfWriter::sdfDelays(const Edge *edge,
   for (TimingArc *arc : arc_set->arcs()) {
     const Transition *tr = arc->toEdge();
     size_t sdf_index = tr->sdfTripleIndex();
-    MinMaxFloatValues &mm_delays = sdf_delays[sdf_index];
+    MinMaxFloat &mm_delays = sdf_delays[sdf_index];
     sdf_index_max = std::max(sdf_index_max, sdf_index);
     const ArcDelay &min_delay = graph_->arcDelay(edge, arc, arc_delay_min_index_);
-    mm_delays.setValue(MinMax::min(), delayAsFloat(min_delay, MinMax::min(), this));
+    mm_delays.values[MinMax::minIndex()] = delayAsFloat(min_delay, MinMax::min(), this);
 
     const ArcDelay &max_delay = graph_->arcDelay(edge, arc, arc_delay_max_index_);
-    mm_delays.setValue(MinMax::max(), delayAsFloat(max_delay, MinMax::max(), this));
+    mm_delays.values[MinMax::maxIndex()] = delayAsFloat(max_delay, MinMax::max(), this);
+    mm_delays.exists = true;
   }
 }
 
