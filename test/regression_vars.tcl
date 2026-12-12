@@ -146,7 +146,7 @@ record_public_tests {
   dcalc_cond_disabled_slew
   dcalc_incr_annotated_load_slew
   dcalc_incr_out_to_out_arc
-  dcalc_self_checks
+  dcalc_period_pulse_width
   define_scene_conflicting_args
   disable_clock_gating_check_cell
   disable_clock_gating_check_deprecated

@@ -1,6 +1,6 @@
-# Calculate same-pin checks at the reference slew, including incremental updates.
-read_liberty dcalc_self_checks.lib
-read_verilog dcalc_self_checks.v
+# Check period and low pulse width on one pin before and after slew changes.
+read_liberty dcalc_period_pulse_width.lib
+read_verilog dcalc_period_pulse_width.v
 link_design top
 
 proc check_limits {pin_name period width} {
@@ -22,16 +22,13 @@ proc check_limits {pin_name period width} {
 }
 
 set_input_transition 10 [get_ports clk]
-sta::find_delays
 check_limits u/CLK 90 30
 check_limits peer/CLK 90 30
 
 set_assigned_transition -rise 20 [get_pins u/CLK]
-sta::find_delays
 check_limits u/CLK 120 30
 
 set_assigned_transition -fall 30 [get_pins u/CLK]
-sta::find_delays
 check_limits u/CLK 120 70
 check_limits peer/CLK 90 30
 puts "Same-pin PERIOD and WIDTH match the reference slews."
