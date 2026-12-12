@@ -225,15 +225,16 @@ Graph::makePortInstanceEdges(const Instance *inst,
         // are power or ground.
         if (from_vertex) {
           const TimingRole *role = arc_set->role();
-          bool is_check = role->isTimingCheckBetween();
-          if (to_bidirect_drvr_vertex && !is_check)
+          bool check_between = role->isTimingCheckBetween();
+          if (to_bidirect_drvr_vertex && !check_between)
             makeEdge(from_vertex, to_bidirect_drvr_vertex, arc_set);
           else if (to_vertex) {
             makeEdge(from_vertex, to_vertex, arc_set);
-            if (is_check) {
+            if (check_between)
               to_vertex->setHasChecks(true);
+            // Same-pin checks also depend on the reference pin's slew.
+            if (role->isTimingCheck())
               from_vertex->setIsCheckClk(true);
-            }
           }
           if (from_bidirect_drvr_vertex && to_vertex) {
             // Internal path from bidirect output back into the

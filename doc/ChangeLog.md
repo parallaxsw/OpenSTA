@@ -3,6 +3,12 @@
 This file summarizes user visible changes for each release.
 See [API changes](ApiChanges.md) for changes to the STA API.
 
+## 2026/12/11
+
+Minimum period and pulse width checks on input pins are now calculated
+even when the pin has no timing check to another pin. This can replace
+a zero limit in timing reports and written SDF with its Liberty value.
+
 ## 2026/11/21
 
 The cmake build no longer enables tclreadline by default because
