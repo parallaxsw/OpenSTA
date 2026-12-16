@@ -2,6 +2,11 @@
 
 This file summarizes STA API changes for each release.
 
+## 2026/12/16
+
+delayZero has been renamed delayIsZero
+delayInf has been renamed delayIsInf
+
 ## 2026/06/22
 
 `Liberty::hasSequentials` has been renamed `isSequential`.

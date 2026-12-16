@@ -2043,8 +2043,8 @@ PathEnd::cmpSlack(const PathEnd *path_end1,
 {
   Slack slack1 = path_end1->slack(sta);
   Slack slack2 = path_end2->slack(sta);
-  if (delayZero(slack1, sta)
-      && delayZero(slack2, sta)
+  if (delayIsZero(slack1, sta)
+      && delayIsZero(slack2, sta)
       && path_end1->isLatchCheck()
       && path_end2->isLatchCheck()) {
     Arrival borrow1 = path_end1->borrow(sta);

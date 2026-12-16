@@ -293,8 +293,22 @@ delayZero(const Delay &delay,
 }
 
 bool
+delayIsZero(const Delay &delay,
+            const StaState *sta)
+{
+  return sta->delayOps()->isZero(delay);
+}
+
+bool
 delayInf(const Delay &delay,
          const StaState *sta)
+{
+  return sta->delayOps()->isInf(delay);
+}
+
+bool
+delayIsInf(const Delay &delay,
+           const StaState *sta)
 {
   return sta->delayOps()->isInf(delay);
 }

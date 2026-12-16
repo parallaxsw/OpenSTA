@@ -91,9 +91,9 @@ ParallelDelayCalc::gateDelaysParallel(ArcDcalcArgSeq &dcalc_args,
     ArcDelay load_delay = delayDiff(gate_delay, intrinsic_delay, this);
     load_delays[drvr_idx] = load_delay;
 
-    if (!delayZero(load_delay, this))
+    if (!delayIsZero(load_delay, this))
       delayIncr(load_delay_sum, delayDiv(1.0, load_delay, this), this);
-    if (!delayZero(drvr_slew, this))
+    if (!delayIsZero(drvr_slew, this))
       delayIncr(slew_sum, delayDiv(1.0, drvr_slew, this), this);
 
     dcalc_result.setLoadCount(load_pin_index_map.size());
@@ -103,10 +103,10 @@ ParallelDelayCalc::gateDelaysParallel(ArcDcalcArgSeq &dcalc_args,
     }
   }
 
-  ArcDelay gate_load_delay = delayZero(load_delay_sum, this)
+  ArcDelay gate_load_delay = delayIsZero(load_delay_sum, this)
     ? delay_zero
     : delayDiv(1.0, load_delay_sum, this);
-  ArcDelay drvr_slew = delayZero(slew_sum, this)
+  ArcDelay drvr_slew = delayIsZero(slew_sum, this)
     ? delay_zero
     : delayDiv(1.0, slew_sum, this);
 

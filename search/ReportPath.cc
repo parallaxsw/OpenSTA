@@ -634,7 +634,7 @@ ReportPath::reportBorrowing(const PathEndLatchCheck *end,
     if (tgt_clk_path->clkInfo(search_)->isPropagated()) {
       std::string width_msg = sta::format("{} nominal pulse width", tgt_clk_name);
       reportLineTotal(width_msg, nom_pulse_width, early_late);
-      if (!delayZero(latency_diff, this))
+      if (!delayIsZero(latency_diff, this))
         reportLineTotalMinus("clock latency difference", latency_diff, early_late);
     }
     else {
@@ -644,18 +644,18 @@ ReportPath::reportBorrowing(const PathEndLatchCheck *end,
     ArcDelay margin = end->margin(this);
     reportLineTotalMinus("library setup time", margin, early_late);
     reportDashLineTotal();
-    if (!delayZero(crpr_diff, this))
+    if (!delayIsZero(crpr_diff, this))
       reportLineTotalMinus("CRPR difference", crpr_diff, early_late);
     reportLineTotal("max time borrow", max_borrow, early_late);
   }
   if (delayGreater(borrow, delay_zero, this)
       && (!fuzzyZero(open_uncertainty)
-          || !delayZero(open_crpr, this))) {
+          || !delayIsZero(open_crpr, this))) {
     reportDashLineTotal();
     reportLineTotal("actual time borrow", borrow, early_late);
     if (!fuzzyZero(open_uncertainty))
       reportLineTotal("open edge uncertainty", open_uncertainty, early_late);
-    if (!delayZero(open_crpr, this))
+    if (!delayIsZero(open_crpr, this))
       reportLineTotal("open edge CRPR", open_crpr, early_late);
     reportDashLineTotal();
     reportLineTotal("time given to startpoint", time_given_to_startpoint, early_late);
@@ -738,7 +738,7 @@ ReportPath::reportFull(const PathEndPathDelay *end) const
       else {
         Arrival tgt_clk_delay = end->targetClkDelay(this);
         Arrival tgt_clk_arrival = delaySum(tgt_clk_delay, delay, this);
-        if (!delayZero(tgt_clk_delay, this)) {
+        if (!delayIsZero(tgt_clk_delay, this)) {
           bool tgt_propagated = tgt_clk_path
             ? isPropagated(tgt_clk_path)
             : false;

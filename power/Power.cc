@@ -774,7 +774,7 @@ PropActivityVisitor::setActivityCheck(const Pin *pin,
       activity.setDensity(max_prop_density);
     }
     float slew = power_->getAvgRfSlew(pin);
-    if (slew > 0.0 && !delayInf(slew, this)
+    if (slew > 0.0 && !delayIsInf(slew, this)
         && activity.density() > 1.0 / slew) {
       activity.setDensity(1.0 / slew);
       slew_limited_pin_ = pin;
@@ -1502,7 +1502,7 @@ Power::findInputInternalPower(const Pin *pin,
         int rf_count = 0;
         for (const RiseFall *rf : RiseFall::range()) {
           float slew = getSlew(vertex, rf, scene);
-          if (!delayInf(slew, this)) {
+          if (!delayIsInf(slew, this)) {
             float table_energy = pwr->power(rf, pvt, slew, load_cap);
             energy += table_energy;
             rf_count++;
@@ -1611,7 +1611,7 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
       float slew = from_vertex
         ? getSlew(from_vertex, from_rf, scene)
 	: 0.0;
-      if (!delayInf(slew, this)) {
+      if (!delayIsInf(slew, this)) {
 	float table_energy = pwr->power(to_rf, pvt, slew, load_cap);
 	energy += table_energy;
 	rf_count++;

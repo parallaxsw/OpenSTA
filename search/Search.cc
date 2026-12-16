@@ -2210,7 +2210,7 @@ PathVisitor::visitFromPath(const Pin *from_pin,
           || sdc->isPathDelayInternalToBreak(from_pin))) {
       arc_delay = search_->deratedDelay(from_vertex, arc, edge, false,
                                         min_max, dcalc_ap, sdc);
-      if (!delayInf(arc_delay, this)) {
+      if (!delayIsInf(arc_delay, this)) {
         to_arrival = delaySum(from_arrival, arc_delay, this);
         to_tag = search_->thruTag(from_tag, edge, to_rf, tag_cache_);
       }
@@ -3997,7 +3997,7 @@ Search::delaysWrtClks(Vertex *vertex,
   while (path_iter.hasNext()) {
     Path *path = path_iter.next();
     Delay delay = get_path_delay(path);
-    if (!delayInf(delay, this)) {
+    if (!delayIsInf(delay, this)) {
       const RiseFall *rf = path->transition(this);
       const MinMax *min_max = path->minMax(this);
       const ClockEdge *clk_edge = path->clkEdge(this);

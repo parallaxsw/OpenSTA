@@ -389,7 +389,7 @@ DmpCeffTwoPoleDelayCalc::loadDelay(double drvr_slew,
 {
   ComplexFloat pole2, residue2;
   parasitics_->poleResidue(pole_residue, 1, pole2, residue2);
-  if (!delayZero(drvr_slew, this)
+  if (!delayIsZero(drvr_slew, this)
       && pole2.imag() == 0.0
       && residue2.imag() == 0.0) {
     double p2 = pole2.real();
