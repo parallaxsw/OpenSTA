@@ -4091,19 +4091,16 @@ Sta::setAnnotatedDelay(const PinSeq &from_pins,
     report_->error(2508, "set_assigned_delay -cell or -net required.");
 
   for (const Pin *from_pin : from_pins) {
-    Vertex *from_vertex;
-    Vertex *from_bidirect;
-    graph_->pinVertices(from_pin, from_vertex, from_bidirect);
-    for (Vertex *vertex : {from_vertex, from_bidirect}) {
-      if (vertex) {
-        for (const Pin *to_pin : to_pins)
-          graph_->verticesApply(to_pin, [&](Vertex *to) {
-            if (!setAnnotatedDelay(vertex, to, to_rf, mode, min_max, delay))
-              report_->error(2509, "set_assigned_delay no timing arcs "
-                             "found between from/to pins.");
-          });
-      }
-    }
+    graph_->verticesApply(from_pin, [&to_pins, to_rf, mode, min_max, delay, this]
+                          (Vertex *from) {
+      for (const Pin *to_pin : to_pins)
+        graph_->verticesApply(to_pin, [from, to_rf, mode, min_max, delay, this]
+                              (Vertex *to) {
+          if (!setAnnotatedDelay(from, to, to_rf, mode, min_max, delay))
+            report_->error(2509, "set_assigned_delay no timing arcs "
+                           "found between from/to pins.");
+        });
+    });
   }
 }
 
@@ -4120,40 +4117,36 @@ Sta::setAssignedCheck(const PinSeq &from_pins,
 {
   ensureGraph();
   for (const Pin *from_pin : from_pins) {
-    Vertex *from_vertex;
-    Vertex *from_bidirect;
-    graph_->pinVertices(from_pin, from_vertex, from_bidirect);
-    for (Vertex *from : {from_vertex, from_bidirect}) {
-      if (from)
-        for (const Pin *to_pin : to_pins) {
-          Vertex *to_vertex;
-          Vertex *to_bidirect;
-          graph_->pinVertices(to_pin, to_vertex, to_bidirect);
-          for (Vertex *to : {to_vertex, to_bidirect}) {
-            if (to) {
-              bool matched = false;
-              VertexOutEdgeIterator edge_iter(from, graph_);
-              while (edge_iter.hasNext()) {
-                Edge *edge = edge_iter.next();
-                if (edge->to(graph_) == to)
-                  for (TimingArc *arc : edge->timingArcSet()->arcs())
-                    if (from_rf->matches(arc->fromEdge()->asRiseFall())
-                        && to_rf->matches(arc->toEdge()->asRiseFall())
-                        && arc->role() == role
-                        && (cond.empty()
-                            || arc->set()->sdfCond() == cond)) {
-                      setAnnotatedDelay(edge, arc, mode, min_max, check);
-                      matched = true;
-                    }
-              }
-              if (!matched)
-                report_->error(2516,
-                               "set_assigned_check no check arcs "
-                               "found between from/to pins.");
-            }
+    graph_->verticesApply(from_pin, [from_rf, &to_pins, to_rf, role, &cond, mode,
+                                     min_max, check, this]
+                          (Vertex *from) {
+      for (const Pin *to_pin : to_pins) {
+        graph_->verticesApply(to_pin, [from, from_rf, to_rf, role, &cond, mode,
+                                       min_max, check, this]
+                              (Vertex *to) {
+
+          bool matched = false;
+          VertexOutEdgeIterator edge_iter(from, graph_);
+          while (edge_iter.hasNext()) {
+            Edge *edge = edge_iter.next();
+            if (edge->to(graph_) == to)
+              for (TimingArc *arc : edge->timingArcSet()->arcs())
+                if (from_rf->matches(arc->fromEdge()->asRiseFall())
+                    && to_rf->matches(arc->toEdge()->asRiseFall())
+                    && arc->role() == role
+                    && (cond.empty()
+                        || arc->set()->sdfCond() == cond)) {
+                  setAnnotatedDelay(edge, arc, mode, min_max, check);
+                  matched = true;
+                }
           }
-        }
-    }
+          if (!matched)
+            report_->error(2516,
+                           "set_assigned_check no check arcs "
+                           "found between from/to pins.");
+        });
+      }
+    });
   }
 }
 
@@ -4242,18 +4235,15 @@ Sta::unsetAnnotatedDelay(const PinSeq &from_pins,
     report_->error(2524, "unset_assigned_delay -cell or -net required.");
 
   for (const Pin *from_pin : from_pins) {
-    Vertex *from_vertex;
-    Vertex *from_bidirect;
-    graph_->pinVertices(from_pin, from_vertex, from_bidirect);
-    for (Vertex *vertex : {from_vertex, from_bidirect}) {
-      if (vertex)
-        for (const Pin *to_pin : to_pins)
-          graph_->verticesApply(to_pin, [&](Vertex *to) {
-            if (!unsetAnnotatedDelay(vertex, to, to_rf, mode, min_max))
-              report_->error(2525, "unset_assigned_delay no timing arcs "
-                             "found between from/to pins.");
-          });
-    }
+    graph_->verticesApply(from_pin, [&to_pins, to_rf, mode, min_max, this]
+                          (Vertex *vertex) {
+      for (const Pin *to_pin : to_pins)
+        graph_->verticesApply(to_pin, [&](Vertex *to) {
+          if (!unsetAnnotatedDelay(vertex, to, to_rf, mode, min_max))
+            report_->error(2525, "unset_assigned_delay no timing arcs "
+                           "found between from/to pins.");
+        });
+    });
   }
 }
 
@@ -4269,39 +4259,34 @@ Sta::unsetAssignedCheck(const PinSeq &from_pins,
 {
   ensureGraph();
   for (const Pin *from_pin : from_pins) {
-    Vertex *from_vertex;
-    Vertex *from_bidirect;
-    graph_->pinVertices(from_pin, from_vertex, from_bidirect);
-    for (Vertex *from : {from_vertex, from_bidirect}) {
-      if (from)
-        for (const Pin *to_pin : to_pins) {
-          Vertex *to_vertex;
-          Vertex *to_bidirect;
-          graph_->pinVertices(to_pin, to_vertex, to_bidirect);
-          for (Vertex *to : {to_vertex, to_bidirect}) {
-            if (to) {
-              bool matched = false;
-              VertexOutEdgeIterator edge_iter(from, graph_);
-              while (edge_iter.hasNext()) {
-                Edge *edge = edge_iter.next();
-                if (edge->to(graph_) == to)
-                  for (TimingArc *arc : edge->timingArcSet()->arcs())
-                    if (from_rf->matches(arc->fromEdge()->asRiseFall())
-                        && to_rf->matches(arc->toEdge()->asRiseFall())
-                        && arc->role() == role
-                        && (cond.empty()
-                            || arc->set()->sdfCond() == cond)) {
-                      unsetAnnotatedDelay(edge, arc, mode, min_max);
-                      matched = true;
-                    }
-              }
-              if (!matched)
-                report_->error(2530, "unset_assigned_check no check arcs "
-                               "found between from/to pins.");
-            }
+    graph_->verticesApply(from_pin, [from_rf, to_rf, &to_pins, role, min_max, &cond,
+                                     mode, this]
+                          (Vertex *from) {
+      for (const Pin *to_pin : to_pins) {
+        graph_->verticesApply(to_pin, [from, from_rf, to_rf, role, min_max, &cond,
+                                       mode, this]
+                              (Vertex *to) {
+          bool matched = false;
+          VertexOutEdgeIterator edge_iter(from, graph_);
+          while (edge_iter.hasNext()) {
+            Edge *edge = edge_iter.next();
+            if (edge->to(graph_) == to)
+              for (TimingArc *arc : edge->timingArcSet()->arcs())
+                if (from_rf->matches(arc->fromEdge()->asRiseFall())
+                    && to_rf->matches(arc->toEdge()->asRiseFall())
+                    && arc->role() == role
+                    && (cond.empty()
+                        || arc->set()->sdfCond() == cond)) {
+                  unsetAnnotatedDelay(edge, arc, mode, min_max);
+                  matched = true;
+                }
           }
-        }
-    }
+          if (!matched)
+            report_->error(2530, "unset_assigned_check no check arcs "
+                           "found between from/to pins.");
+        });
+      }
+    });
   }
 }
 
@@ -4409,7 +4394,7 @@ Sta::unsetAnnotatedSlew(const Pin *pin,
     if (check_mode->sdc()->hasAnnotatedSlew(pin))
       annotated = true;
   }
-  graph_->verticesApply(pin, [this, annotated](Vertex *vertex) {
+  graph_->verticesApply(pin, [this, annotated] (Vertex *vertex) {
     vertex->setSlewAnnotated(annotated);
     if (vertex->isDriver(network_) || vertex->isRoot())
       graph_delay_calc_->delayInvalid(vertex);
@@ -4971,7 +4956,7 @@ updateAnnotationFlags(const Pin *pin,
       if (mode->sdc()->hasAnnotatedSlew(pin))
         slew = true;
     }
-    graph->verticesApply(pin, [slew](Vertex *vertex) {
+    graph->verticesApply(pin, [slew] (Vertex *vertex) {
       vertex->setSlewAnnotated(slew);
     });
     auto update_edge = [sta](Edge *edge) {
@@ -4986,7 +4971,7 @@ updateAnnotationFlags(const Pin *pin,
       }
       edge->setDelayAnnotated(delay);
     };
-    graph->verticesApply(pin, [graph, &update_edge](Vertex *vertex) {
+    graph->verticesApply(pin, [graph, &update_edge] (Vertex *vertex) {
       VertexOutEdgeIterator out_iter(vertex, graph);
       while (out_iter.hasNext())
         update_edge(out_iter.next());
