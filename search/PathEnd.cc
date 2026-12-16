@@ -474,13 +474,13 @@ PathEndUnconstrained::isUnconstrained() const
 Required
 PathEndUnconstrained::requiredTime(const StaState *sta) const
 {
-  return delayInitValue(minMax(sta)->opposite());
+  return minMax(sta)->opposite()->initValue();
 }
 
 Required
 PathEndUnconstrained::requiredTimeOffset(const StaState *sta) const
 {
-  return delayInitValue(minMax(sta)->opposite());
+  return minMax(sta)->opposite()->initValue();
 }
 
 ArcDelay

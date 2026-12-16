@@ -34,15 +34,6 @@
 
 namespace sta {
 
-static Delay delay_init_values[MinMax::index_count];
-
-void
-initDelayConstants()
-{
-  delay_init_values[MinMax::minIndex()] = MinMax::min()->initValue();
-  delay_init_values[MinMax::maxIndex()] = MinMax::max()->initValue();
-}
-
 Delay::Delay() noexcept :
   values_{0.0, 0.0, 0.0, 0.0}
 {
@@ -285,12 +276,6 @@ float
 delayAsFloat(const Delay &delay)
 {
   return delay.mean();
-}
-
-const Delay &
-delayInitValue(const MinMax *min_max)
-{
-  return delay_init_values[min_max->index()];
 }
 
 bool

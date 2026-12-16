@@ -268,7 +268,6 @@ initSta()
 {
   initElapsedTime();
   initLiberty();
-  initDelayConstants();
   registerDelayCalcs();
   initPathSenseThru();
 }

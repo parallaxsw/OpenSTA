@@ -165,9 +165,6 @@ public:
 
 };
 
-void
-initDelayConstants();
-
 inline float
 square(float x)
 {
@@ -295,8 +292,6 @@ delayDiv(float delay1,
          const Delay &delay2,
          const StaState *sta);
 
-const Delay &
-delayInitValue(const MinMax *min_max);
 bool
 delayIsInitValue(const Delay &delay,
                  const MinMax *min_max);

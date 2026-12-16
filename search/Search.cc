@@ -3349,7 +3349,7 @@ RequiredCmp::requiredsInit(Vertex *vertex,
     requireds_.resize(path_count);
     for (auto const [tag, path_index] : *tag_group->pathIndexMap()) {
       const MinMax *min_max = tag->minMax();
-      requireds_[path_index] = delayInitValue(min_max->opposite());
+      requireds_[path_index] = min_max->opposite()->initValue();
     }
   }
   else
