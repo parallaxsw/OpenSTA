@@ -308,10 +308,39 @@ TagGroupBldr::copyPaths(TagGroup *tag_group,
     size_t path_index2;
     bool exists2;
     tag_group->pathIndex(tag1, path_index2, exists2);
-    if (exists2)
+    if (exists2) {
+      const Required required = paths[path_index2].required();
       paths[path_index2] = paths_[path_index1];
+      paths[path_index2].setRequired(required);
+    }
     else
       sta_->report()->critical(1360, "tag group missing tag");
+  }
+}
+
+void
+TagGroupBldr::copyPaths(TagGroup *tag_group,
+                        Path *paths,
+                        TagGroup *prev_tag_group,
+                        Path *prev_paths)
+{
+  for (auto const [tag1, path_index1] : path_index_map_) {
+    size_t path_index2;
+    bool exists2;
+    tag_group->pathIndex(tag1, path_index2, exists2);
+    if (exists2) {
+      paths[path_index2] = paths_[path_index1];
+      // Copy required time from prev path.
+      if (prev_tag_group) {
+        size_t path_index3;
+        bool exists3;
+        prev_tag_group->pathIndex(tag1, path_index3, exists3);
+        if (exists3)
+          paths[path_index2].setRequired(prev_paths[path_index3].required());
+      }
+    }
+    else
+      sta_->report()->critical(1361, "tag group missing tag");
   }
 }
 

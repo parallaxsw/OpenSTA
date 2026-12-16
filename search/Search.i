@@ -225,6 +225,16 @@ vertex_worst_arrival_path(Vertex *vertex,
   return sta->vertexWorstArrivalPath(vertex, min_max);
 }
 
+// compatibility with incr branch
+Path *
+arrival_worst_path(Vertex *vertex,
+                   const MinMax *min_max)
+{
+  Sta *sta = Sta::sta();
+  sta->ensureLibLinked();
+  return sta->vertexWorstArrivalPath(vertex, min_max);
+}
+
 Path *
 vertex_worst_arrival_path_rf(Vertex *vertex,
                              const RiseFall *rf,

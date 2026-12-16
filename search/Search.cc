@@ -2676,19 +2676,16 @@ Search::setVertexArrivals(Vertex *vertex,
     TagGroup *prev_tag_group = tagGroup(vertex);
     Path *prev_paths = vertex->paths();
     TagGroup *tag_group = findTagGroup(tag_bldr);
-    if (tag_group == prev_tag_group) {
+    if (tag_group == prev_tag_group)
       tag_bldr->copyPaths(tag_group, prev_paths);
-      requiredInvalid(vertex);
-    }
     else {
-      if (prev_tag_group) {
-        vertex->deletePaths();
-        prev_tag_group->decrRefCount();
-        requiredInvalid(vertex);
-      }
       size_t path_count = tag_group->pathCount();
-      Path *paths = vertex->makePaths(path_count);
-      tag_bldr->copyPaths(tag_group, paths);
+      Path *paths = new Path[path_count];
+      if (prev_tag_group)
+        prev_tag_group->decrRefCount();
+      tag_bldr->copyPaths(tag_group, paths,
+                          requireds_exist_ ? prev_tag_group : nullptr, prev_paths);
+      vertex->setPaths(paths);
       vertex->setTagGroupIndex(tag_group->index());
       tag_group->incrRefCount();
     }

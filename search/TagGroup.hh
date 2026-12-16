@@ -144,6 +144,10 @@ public:
   PathIndexMap &pathIndexMap() { return path_index_map_; }
   void copyPaths(TagGroup *tag_group,
                  Path *paths);
+  void copyPaths(TagGroup *tag_group,
+                 Path *paths,
+                 TagGroup *prev_tag_group,
+                 Path *prev_paths);
 
 protected:
   int tagMatchIndex();
