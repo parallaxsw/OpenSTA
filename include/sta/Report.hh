@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdarg>
 #include <mutex>
 #include <set>
@@ -194,7 +195,7 @@ public:
   // public for use by ReportTcl encapsulated channel functions.
   virtual size_t printString(const char *buffer,
                              size_t length);
-  static Report *defaultReport() { return default_; }
+  static Report *defaultReport() { return default_.load(); }
 
   // Suppress message by id.
   void suppressMsgId(int id);
@@ -216,7 +217,7 @@ protected:
   FILE *redirect_stream_{nullptr};
   bool redirect_to_string_{false};
   std::string redirect_string_;
-  static Report *default_;
+  static std::atomic<Report *> default_;
   std::set<int> suppressed_msg_ids_;
 
   friend class Debug;

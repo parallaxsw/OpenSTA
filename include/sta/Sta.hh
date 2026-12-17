@@ -1798,7 +1798,7 @@ protected:
   EquivCells *equiv_cells_{nullptr};
 
   // Singleton sta used by tcl command interpreter.
-  inline static Sta *sta_{nullptr};
+  inline static thread_local Sta *sta_{nullptr};
 };
 
 } // namespace sta

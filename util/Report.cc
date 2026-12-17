@@ -34,7 +34,7 @@
 
 namespace sta {
 
-Report *Report::default_ = nullptr;
+std::atomic<Report *> Report::default_ = nullptr;
 
 Report::Report()
 {
