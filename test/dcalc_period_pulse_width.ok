@@ -1,1 +1,36 @@
-Same-pin PERIOD and WIDTH match the reference slews.
+                                     Required  Actual
+Pin                                    Width   Width   Slack
+------------------------------------------------------------
+peer/CLK (low)                         30.00   20.00  -10.00 (VIOLATED)
+u/CLK (low)                            30.00   20.00  -10.00 (VIOLATED)
+
+                                                 Min        
+Pin                                   Period  Period   Slack
+------------------------------------------------------------
+peer/CLK                               80.00   90.00  -10.00 (VIOLATED)
+u/CLK                                  80.00   90.00  -10.00 (VIOLATED)
+
+                                     Required  Actual
+Pin                                    Width   Width   Slack
+------------------------------------------------------------
+peer/CLK (low)                         30.00   20.00  -10.00 (VIOLATED)
+u/CLK (low)                            30.00   20.00  -10.00 (VIOLATED)
+
+                                                 Min        
+Pin                                   Period  Period   Slack
+------------------------------------------------------------
+u/CLK                                  80.00  120.00  -40.00 (VIOLATED)
+peer/CLK                               80.00   90.00  -10.00 (VIOLATED)
+
+                                     Required  Actual
+Pin                                    Width   Width   Slack
+------------------------------------------------------------
+u/CLK (low)                            70.00   20.00  -50.00 (VIOLATED)
+peer/CLK (low)                         30.00   20.00  -10.00 (VIOLATED)
+
+                                                 Min        
+Pin                                   Period  Period   Slack
+------------------------------------------------------------
+u/CLK                                  80.00  120.00  -40.00 (VIOLATED)
+peer/CLK                               80.00   90.00  -10.00 (VIOLATED)
+
