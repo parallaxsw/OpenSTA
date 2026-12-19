@@ -518,28 +518,62 @@ SdfReader::annotateCheckEdges(Pin *data_pin,
 }
 
 void
-SdfReader::timingCheckWidth(SdfPortSpec *edge,
+SdfReader::timingCheckWidth(SdfPortSpec *ref,
                             SdfTriple *triple)
 {
   // Ignore non-incremental annotations in incremental only mode.
   if (!(is_incremental_only_ && !in_incremental_) && instance_) {
-    std::string_view port_name = edge->port();
+    std::string_view port_name = ref->port();
     Cell *cell = network_->cell(instance_);
     Port *port = findPort(cell, port_name);
     if (port) {
       Pin *pin = network_->findPin(instance_, port_name);
-      if (pin) {
-        const RiseFall *rf = edge->transition()->asRiseFall();
-        Edge *edge;
-        TimingArc *arc;
-        graph_->minPulseWidthArc(graph_->pinLoadVertex(pin), rf, edge, arc);
-        if (edge)
-          setEdgeArcDelays(edge, arc, triple);
-      }
+      if (pin)
+        annotateWidth(pin, ref, triple);
     }
   }
-  delete edge;
+  delete ref;
   deleteTriple(triple);
+}
+
+void
+SdfReader::annotateWidth(Pin *pin,
+                         const SdfPortSpec *ref,
+                         SdfTriple *triple)
+{
+  Vertex *vertex = graph_->pinLoadVertex(pin);
+  if (!vertex)
+    return;
+  const RiseFall *rf = ref->transition()->asRiseFall();
+  if (ref->cond().empty()) {
+    Edge *edge;
+    TimingArc *arc;
+    graph_->minPulseWidthArc(vertex, rf, edge, arc);
+    if (edge)
+      setEdgeArcDelays(edge, arc, triple);
+    return;
+  }
+
+  VertexOutEdgeIterator edges(vertex, graph_);
+  while (edges.hasNext()) {
+    Edge *edge = edges.next();
+    const TimingArcSet *set = edge->timingArcSet();
+    if (set->role() != TimingRole::width())
+      continue;
+    // A WIDTH record names a single conditional port.
+    std::string_view cond = set->sdfCondStart();
+    if (cond != set->sdfCondEnd())
+      continue;
+    // Liberty strings can retain trailing blanks absent from SDF tokens.
+    while (!cond.empty() && std::isspace(static_cast<unsigned char>(cond.back())))
+      cond.remove_suffix(1);
+    if (!condMatch(ref->cond(), cond))
+      continue;
+    for (TimingArc *arc : set->arcs()) {
+      if (arc->fromEdge()->asRiseFall() == rf)
+        setEdgeArcDelays(edge, arc, triple);
+    }
+  }
 }
 
 void
