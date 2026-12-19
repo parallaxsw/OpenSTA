@@ -375,7 +375,8 @@ GraphDelayCalc::findDelays(Level level)
   invalid_latch_edges_.clear();
 
   delays_exist_ = true;
-  debugPrint(debug_, "dcalc_count", 1, "found {} edge delays", dcalc_edge_count_);
+  debugPrint(debug_, "dcalc_count", 1, "found {} edge delays",
+             dcalc_edge_count_.load());
   debugPrint(debug_, "dcalc_count", 1, "found {} check delays", dcalc_check_count_);
   stats.report("Delay calc");
 }
@@ -1060,7 +1061,7 @@ GraphDelayCalc::findDriverEdgeDelays(Vertex *drvr_vertex,
     observer_->delayChangedFrom(from_vertex);
     observer_->delayChangedFrom(drvr_vertex);
   }
-  dcalc_edge_count_++;
+  dcalc_edge_count_.fetch_add(1, std::memory_order_relaxed);
   return delay_changed;
 }
 

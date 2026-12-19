@@ -25,6 +25,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -339,7 +340,7 @@ protected:
   SearchPred *search_pred_;
   SearchPred *search_non_latch_pred_;
   BfsFwdIterator *iter_;
-  unsigned dcalc_edge_count_;
+  std::atomic<unsigned> dcalc_edge_count_{0};
   unsigned dcalc_check_count_;
   MultiDrvrNetMap multi_drvr_net_map_;
   std::mutex multi_drvr_lock_;
