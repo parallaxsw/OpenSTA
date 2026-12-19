@@ -110,9 +110,7 @@ protected:
   void writeTimingCheckHeader();
   void writeTimingCheckTrailer();
   void writeWidthCheck(const Pin *pin,
-                       const RiseFall *hi_low,
-                       float min_width,
-                       float max_width);
+                       Edge *edge);
   void writePeriodCheck(const Pin *pin,
                         float min_period);
   std::string_view sdfEdge(const Transition *tr);
@@ -532,6 +530,7 @@ SdfWriter::writeTimingChecks(const Instance *inst,
                              bool &inst_header)
 {
   bool check_header = false;
+  EdgeSeq conditional_widths;
 
   InstancePinIterator *pin_iter = network_->pinIterator(inst);
   while (pin_iter->hasNext()) {
@@ -551,25 +550,22 @@ SdfWriter::writeTimingChecks(const Instance *inst,
           sdf_check = "RECOVERY";
         else if (role == TimingRole::removal())
           sdf_check = "REMOVAL";
+        else if (role == TimingRole::width()) {
+          ensureTimingCheckheaders(check_header, inst, inst_header);
+          if (edge->timingArcSet()->sdfCond().empty())
+            writeWidthCheck(pin, edge);
+          else
+            conditional_widths.push_back(edge);
+        }
         if (sdf_check) {
           ensureTimingCheckheaders(check_header, inst, inst_header);
           writeCheck(edge, sdf_check);
         }
       }
-      for (auto hi_low : RiseFall::range()) {
-        float min_width, max_width;
-        Edge *edge;
-        TimingArc *arc;
-        graph_->minPulseWidthArc(vertex, hi_low, edge, arc);
-        if (edge) {
-          min_width = delayAsFloat(graph_->arcDelay(edge, arc, arc_delay_min_index_),
-                                   MinMax::min(), this);
-          max_width = delayAsFloat(graph_->arcDelay(edge, arc, arc_delay_max_index_),
-                                   MinMax::max(), this);
-          ensureTimingCheckheaders(check_header, inst, inst_header);
-          writeWidthCheck(pin, hi_low, min_width, max_width);
-        }
-      }
+      // A later unconditional WIDTH would overwrite the mode-specific limits.
+      for (Edge *edge : conditional_widths)
+        writeWidthCheck(pin, edge);
+      conditional_widths.clear();
       float min_period;
       bool exists;
       graph_delay_calc_->minPeriod(pin, scene_, min_period, exists);
@@ -744,16 +740,24 @@ SdfWriter::writeCheck(Edge *edge,
 
 void
 SdfWriter::writeWidthCheck(const Pin *pin,
-                           const RiseFall *hi_low,
-                           float min_width,
-                           float max_width)
+                           Edge *edge)
 {
-  std::string pin_name = sdfPortName(pin);
-  sta::print(stream_, "    (WIDTH ({} {}) ",
-             sdfEdge(hi_low->asTransition()),
-             pin_name);
-  writeSdfTriple(min_width, max_width);
-  sta::print(stream_, ")\n");
+  const std::string &cond = edge->timingArcSet()->sdfCond();
+  for (TimingArc *arc : edge->timingArcSet()->arcs()) {
+    sta::print(stream_, "    (WIDTH ");
+    if (!cond.empty())
+      sta::print(stream_, "(COND {} ", cond);
+    sta::print(stream_, "({} {})", sdfEdge(arc->fromEdge()), sdfPortName(pin));
+    if (!cond.empty())
+      sta::print(stream_, ")");
+    sta::print(stream_, " ");
+    float min_width = delayAsFloat(graph_->arcDelay(edge, arc, arc_delay_min_index_),
+                                   MinMax::min(), this);
+    float max_width = delayAsFloat(graph_->arcDelay(edge, arc, arc_delay_max_index_),
+                                   MinMax::max(), this);
+    writeSdfTriple(min_width, max_width);
+    sta::print(stream_, ")\n");
+  }
 }
 
 void

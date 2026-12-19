@@ -1,0 +1,46 @@
+(DELAYFILE
+ (SDFVERSION "3.0")
+ (DESIGN "top")
+ (VENDOR "Parallax")
+ (PROGRAM "STA")
+ (DIVIDER /)
+ (TIMESCALE 1ps)
+ (CELL
+  (CELLTYPE "top")
+  (INSTANCE)
+  (DELAY
+   (ABSOLUTE
+    (INTERCONNECT CLK u/CLK (0:0:0))
+    (INTERCONNECT CLK peer/CLK (0:0:0))
+    (INTERCONNECT D u/D (0:0:0))
+    (INTERCONNECT D peer/D (0:0:0))
+    (INTERCONNECT SETN u/SETN (0:0:0))
+    (INTERCONNECT SETN peer/SETN (0:0:0))
+    (INTERCONNECT peer/Q Q2 (0:0:0))
+    (INTERCONNECT u/Q Q (0:0:0))
+   )
+  )
+ )
+ (CELL
+  (CELLTYPE "PULSE")
+  (INSTANCE peer)
+  (TIMINGCHECK
+    (RECOVERY (posedge SETN) (posedge CLK) (20:20:20))
+    (WIDTH (posedge SETN) (51:51:51))
+    (WIDTH (negedge SETN) (340:340:340))
+    (WIDTH (COND D === 1'b1 (negedge SETN)) (329:329:329))
+    (WIDTH (COND D === 1'b0 (negedge SETN)) (310:310:310))
+  )
+ )
+ (CELL
+  (CELLTYPE "PULSE")
+  (INSTANCE u)
+  (TIMINGCHECK
+    (RECOVERY (posedge SETN) (posedge CLK) (20:20:20))
+    (WIDTH (posedge SETN) (51:51:51))
+    (WIDTH (negedge SETN) (340:340:340))
+    (WIDTH (COND D === 1'b1 (negedge SETN)) (329:329:329))
+    (WIDTH (COND D === 1'b0 (negedge SETN)) (310:310:310))
+  )
+ )
+)
