@@ -147,8 +147,6 @@ protected:
 // See ~LibertyCell for delete of TimingArcSet members.
 class TimingArcSet
 {
-  friend class LibertyCell;
-
 public:
   ~TimingArcSet();
   std::string to_string() const;
@@ -240,6 +238,8 @@ protected:
   static TimingArcAttrsPtr wire_timing_arc_attrs_;
   static TimingArcSet *wire_timing_arc_set_;
   static TimingArcSet *port_refpin_timing_arc_set_;
+
+  friend class LibertyCell;
 };
 
 // A timing arc is a single from/to transition between two ports.

@@ -87,17 +87,13 @@ public:
 
   // Edge cond (liberty "when") function is disabled (evals to zero).
   bool isDisabledCond(Edge *edge,
-                      const Instance *inst,
-                      const Pin *from_pin,
-                      const Pin *to_pin);
+                      const Instance *inst);
   // isDisabledCond but also return the cond expression that causes
   // the disable.  This can differ from the edge cond expression
   // when the default timing edge is disabled by another edge between
   // the same pins that is enabled.
   void isDisabledCond(Edge *edge,
                       const Instance *inst,
-                      const Pin *from_pin,
-                      const Pin *to_pin,
                       // Return values.
                       bool &is_disabled,
                       FuncExpr *&disable_cond);

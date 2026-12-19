@@ -1839,12 +1839,13 @@ Sta::isDisabledConstant(Edge *edge,
   Vertex *from_vertex = edge->from(graph_);
   Pin *from_pin = from_vertex->pin();
   Vertex *to_vertex = edge->to(graph_);
-  Pin *to_pin = to_vertex->pin();
   const Instance *inst = network_->instance(from_pin);
-  return sim->isConstant(from_vertex) || sim->isConstant(to_vertex)
-      || (!role->isWire()
-          && (sim->isDisabledCond(edge, inst, from_pin, to_pin)
-              || sim->isDisabledMode(edge, inst) || hasDisabledArcs(edge, mode)));
+  return sim->isConstant(from_vertex)
+    || sim->isConstant(to_vertex)
+    || (!role->isWire()
+        && (sim->isDisabledCond(edge, inst)
+            || sim->isDisabledMode(edge, inst)
+            || hasDisabledArcs(edge, mode)));
 }
 
 static bool
@@ -1886,7 +1887,7 @@ Sta::disabledConstantPins(Edge *edge,
     const Instance *inst = network_->instance(to_pin);
     bool is_disabled;
     FuncExpr *disable_cond;
-    sim->isDisabledCond(edge, inst, from_pin, to_pin, is_disabled, disable_cond);
+    sim->isDisabledCond(edge, inst, is_disabled, disable_cond);
     if (is_disabled)
       exprConstantPins(disable_cond, inst, mode, pins);
     sim->isDisabledMode(edge, inst, is_disabled, disable_cond);

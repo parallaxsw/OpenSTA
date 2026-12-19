@@ -849,40 +849,36 @@ Sim::setIsDisabledCond(Edge *edge,
 
 bool
 Sim::isDisabledCond(Edge *edge,
-                    const Instance *inst,
-                    const Pin *from_pin,
-                    const Pin *to_pin)
+                    const Instance *inst)
 {
   bool is_disabled;
   FuncExpr *disable_cond;
-  isDisabledCond(edge, inst, from_pin, to_pin, is_disabled, disable_cond);
+  isDisabledCond(edge, inst, is_disabled, disable_cond);
   return is_disabled;
 }
 
 void
 Sim::isDisabledCond(Edge *edge,
                     const Instance *inst,
-                    const Pin *from_pin,
-                    const Pin *to_pin,
                     // Return values.
                     bool &is_disabled,
                     FuncExpr *&disable_cond)
 {
+  is_disabled = false;
   TimingArcSet *arc_set = edge->timingArcSet();
+  LibertyPort *from_port = arc_set->from();
   FuncExpr *cond = arc_set->cond();
   if (cond) {
     LogicValue cond_value = evalExpr(cond, inst);
     disable_cond = cond;
     is_disabled = (cond_value == LogicValue::zero);
   }
-  else {
+  else if (from_port) {
     // Unconditional "default" arc set is disabled if another
     // conditional arc from/to the same pins is enabled (condition
     // evals to logic one).
-    LibertyCell *cell = network_->libertyCell(inst);
-    LibertyPort *from_port = network_->libertyPort(from_pin);
-    LibertyPort *to_port = network_->libertyPort(to_pin);
-    is_disabled = false;
+    LibertyPort *to_port = arc_set->to();
+    LibertyCell *cell = from_port->libertyCell();
     for (TimingArcSet *cond_set : cell->timingArcSets(from_port, to_port)) {
       FuncExpr *cond = cond_set->cond();
       if (cond
@@ -1010,10 +1006,10 @@ Sim::findDisabledEdges(const Instance *inst,
 
       if (sense != TimingSense::none)
         // Disable conditional timing edges based on constant pins.
-        is_disabled_cond = isDisabledCond(edge, inst, from_pin, pin)
-            // Disable mode conditional timing
-            // edges based on constant pins.
-            || isDisabledMode(edge, inst);
+        is_disabled_cond = isDisabledCond(edge, inst)
+          // Disable mode conditional timing
+          // edges based on constant pins.
+          || isDisabledMode(edge, inst);
 
       bool disables_changed = false;
       if (sense != simTimingSense(edge)) {
