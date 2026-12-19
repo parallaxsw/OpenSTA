@@ -1,0 +1,11 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 1ps)
+  (CELL
+    (CELLTYPE "BUF_X1")
+    (INSTANCE u1)
+    (DELAY (INCREMENT (IOPATH A Z (5) (7)))))
+  (CELL
+    (CELLTYPE "DFF_X1")
+    (INSTANCE r1)
+    (TIMINGCHECK (SETUP (posedge D) (posedge CK) (90)))))

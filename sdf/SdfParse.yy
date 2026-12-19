@@ -185,6 +185,7 @@ deltype:
 |	'(' INCREMENTAL
 	{ reader->setInIncremental(true); }
 	del_defs ')'
+	{ reader->setInIncremental(false); }
 ;
 
 del_defs:
