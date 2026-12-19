@@ -213,9 +213,9 @@ record_public_tests {
   sdc_net_delete
   sdc_pin_delete
   sdc_write_rise_fall_min_max
-  sdf_increment_timingcheck1
-  sdf_increment_timingcheck2
-  sdf_increment_timingcheck3
+  sdf_incr_check1
+  sdf_incr_check2
+  sdf_incr_check3
   set_path_margin1
   set_path_margin2
   set_path_margin3
