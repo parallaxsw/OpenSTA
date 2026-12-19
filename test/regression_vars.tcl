@@ -250,6 +250,7 @@ record_public_tests {
   verilog_unconnected_hpin
   write_path_spice_arc_sense
   write_path_spice_async_set_reset
+  write_sdf_width
   write_timing_model7
   write_timing_model8
   write_timing_model9

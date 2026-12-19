@@ -1,0 +1,69 @@
+library (pulse_test) {
+  delay_model : table_lookup;
+  time_unit : "1ps";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  capacitive_load_unit (1, ff);
+  pulling_resistance_unit : "1kohm";
+  leakage_power_unit : "1nW";
+  nom_process : 1;
+  nom_temperature : 25;
+  nom_voltage : 1;
+  input_threshold_pct_rise : 50;
+  input_threshold_pct_fall : 50;
+  output_threshold_pct_rise : 50;
+  output_threshold_pct_fall : 50;
+  slew_lower_threshold_pct_rise : 20;
+  slew_lower_threshold_pct_fall : 20;
+  slew_upper_threshold_pct_rise : 80;
+  slew_upper_threshold_pct_fall : 80;
+
+  cell (PULSE) {
+    ff (IQ, IQN) { clocked_on : "CLK"; next_state : "D"; preset : "!SETN"; }
+    pin (D) { direction : input; }
+    pin (Q) { direction : output; function : "IQ"; }
+    pin (CLK) {
+      direction : input;
+      clock : true;
+      /* Deliberately give two different modes the same SDF key. */
+      timing () {
+        related_pin : "CLK";
+        timing_type : min_pulse_width;
+        when : "!D";
+        sdf_cond : "D === 1'b0";
+        fall_constraint (scalar) { values ("17"); }
+      }
+      timing () {
+        related_pin : "CLK";
+        timing_type : min_pulse_width;
+        when : "D";
+        sdf_cond : "D===1'b0";
+        fall_constraint (scalar) { values ("23"); }
+      }
+    }
+    pin (SETN) {
+      direction : input;
+      min_pulse_width_high : 51;
+      timing () {
+        related_pin : "CLK";
+        timing_type : recovery_rising;
+        rise_constraint (scalar) { values ("20"); }
+      }
+      timing () {
+        related_pin : "SETN";
+        timing_type : min_pulse_width;
+        when : "!D";
+        /* Trailing whitespace is part of the Liberty string. */
+        sdf_cond : "D === 1'b0 ";
+        fall_constraint (scalar) { values ("310"); }
+      }
+      timing () {
+        related_pin : "SETN";
+        timing_type : min_pulse_width;
+        when : "D";
+        sdf_cond : "D === 1'b1";
+        fall_constraint (scalar) { values ("329"); }
+      }
+    }
+  }
+}
