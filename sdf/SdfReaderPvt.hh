@@ -101,7 +101,7 @@ public:
                    SdfPortSpec *data_edge,
                    SdfPortSpec *clk_edge,
                    SdfTriple *triple);
-  void timingCheckWidth(SdfPortSpec *edge,
+  void timingCheckWidth(SdfPortSpec *port_spec,
                         SdfTriple *triple);
   void timingCheckPeriod(SdfPortSpec *edge,
                          SdfTriple *triple);
@@ -173,6 +173,9 @@ public:
   }
 
 private:
+  void annotateWidth(Pin *pin,
+                     const SdfPortSpec *port_spec,
+                     SdfTriple *triple);
   Edge *findCheckEdge(Pin *from_pin,
                       Pin *to_pin,
                       const TimingRole *sdf_role,

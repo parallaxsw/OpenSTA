@@ -518,28 +518,46 @@ SdfReader::annotateCheckEdges(Pin *data_pin,
 }
 
 void
-SdfReader::timingCheckWidth(SdfPortSpec *edge,
+SdfReader::timingCheckWidth(SdfPortSpec *port_spec,
                             SdfTriple *triple)
 {
   // Ignore non-incremental annotations in incremental only mode.
   if (!(is_incremental_only_ && !in_incremental_) && instance_) {
-    std::string_view port_name = edge->port();
+    std::string_view port_name = port_spec->port();
     Cell *cell = network_->cell(instance_);
     Port *port = findPort(cell, port_name);
     if (port) {
       Pin *pin = network_->findPin(instance_, port_name);
-      if (pin) {
-        const RiseFall *rf = edge->transition()->asRiseFall();
-        Edge *edge;
-        TimingArc *arc;
-        graph_->minPulseWidthArc(graph_->pinLoadVertex(pin), rf, edge, arc);
-        if (edge)
-          setEdgeArcDelays(edge, arc, triple);
+      if (pin)
+        annotateWidth(pin, port_spec, triple);
+    }
+  }
+  delete port_spec;
+  deleteTriple(triple);
+}
+
+void
+SdfReader::annotateWidth(Pin *pin,
+                         const SdfPortSpec *port_spec,
+                         SdfTriple *triple)
+{
+  Vertex *vertex = graph_->pinLoadVertex(pin);
+  if (vertex) {
+    const RiseFall *rf = port_spec->transition()->asRiseFall();
+    VertexOutEdgeIterator edges(vertex, graph_);
+    while (edges.hasNext()) {
+      Edge *edge = edges.next();
+      const TimingArcSet *set = edge->timingArcSet();
+      if (set->role() == TimingRole::width()
+          && set->sdfCondStart() == set->sdfCondEnd()
+          && condMatch(port_spec->cond(), set->sdfCondStart())) {
+        for (TimingArc *arc : set->arcs()) {
+          if (arc->fromEdge()->asRiseFall() == rf)
+            setEdgeArcDelays(edge, arc, triple);
+        }
       }
     }
   }
-  delete edge;
-  deleteTriple(triple);
 }
 
 void
