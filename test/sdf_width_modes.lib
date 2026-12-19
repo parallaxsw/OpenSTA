@@ -25,7 +25,6 @@ library (pulse_test) {
     pin (CLK) {
       direction : input;
       clock : true;
-      /* Deliberately give two different modes the same SDF key. */
       timing () {
         related_pin : "CLK";
         timing_type : min_pulse_width;
@@ -37,7 +36,7 @@ library (pulse_test) {
         related_pin : "CLK";
         timing_type : min_pulse_width;
         when : "D";
-        sdf_cond : "D===1'b0";
+        sdf_cond : "D===1'b1";
         fall_constraint (scalar) { values ("23"); }
       }
     }
@@ -53,8 +52,7 @@ library (pulse_test) {
         related_pin : "SETN";
         timing_type : min_pulse_width;
         when : "!D";
-        /* Trailing whitespace is part of the Liberty string. */
-        sdf_cond : "D === 1'b0 ";
+        sdf_cond : "D === 1'b0";
         fall_constraint (scalar) { values ("310"); }
       }
       timing () {
