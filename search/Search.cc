@@ -631,6 +631,7 @@ Search::findFilteredArrivals(bool thru_latches)
 
     int arrival_count = arrival_iter_->visitParallel(max_level, arrival_visitor_);
     debugPrint(debug_, "search", 1, "found {} arrivals", arrival_count);
+    debugPrint(debug_, "arrival_count", 1, "found {} arrivals", arrival_count);
 
     // Latch D->Q and disabled loop edges have level discontinuities so their
     // eval. For latches the data path crpr clk path may be evaled in another
@@ -1049,6 +1050,7 @@ Search::findArrivals2(Level level)
     deleteUnusedTagGroups();
   stats.report("Find arrivals");
   debugPrint(debug_, "search", 1, "found {} arrivals", arrival_count);
+  debugPrint(debug_, "arrival_count", 1, "found {} arrivals", arrival_count);
 }
 
 void
@@ -3138,6 +3140,7 @@ Search::findRequireds(Level level)
   deleteTagsPrev();
   requireds_exist_ = true;
   debugPrint(debug_, "search", 1, "found {} requireds", required_count);
+  debugPrint(debug_, "required_count", 1, "found {} requireds", required_count);
   stats.report("Find requireds");
 }
 
