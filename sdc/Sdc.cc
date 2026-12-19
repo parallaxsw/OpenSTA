@@ -708,6 +708,31 @@ Sdc::hasAnnotatedDelay(const Pin *pin) const
 }
 
 void
+Sdc::replaceEquivCellBefore(const Instance *inst,
+                            const LibertyCell *to_cell)
+{
+  const LibertyCell *from_cell = network_->libertyCell(inst);
+  if (from_cell && !annotated_delays_.empty()) {
+    for (TimingArcSet *from_set : from_cell->timingArcSets()) {
+      const TimingArcSet *to_set = to_cell->findTimingArcSet(from_set);
+      if (to_set && from_set->from()) {
+        const Pin *from_pin = network_->findPin(inst, from_set->from());
+        const Pin *to_pin = network_->findPin(inst, from_set->to());
+        if (from_pin && to_pin) {
+          for (const TimingArc *from_arc : from_set->arcs()) {
+            auto node = annotated_delays_.extract({from_pin, to_pin, from_arc});
+            if (!node.empty()) {
+              node.key().arc = to_set->arcs()[from_arc->index()];
+              annotated_delays_.insert(std::move(node));
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+void
 Sdc::removeDelaySlewAnnotations()
 {
   annotated_slews_.clear();

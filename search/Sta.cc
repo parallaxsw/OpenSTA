@@ -5171,6 +5171,8 @@ void
 Sta::replaceEquivCellBefore(const Instance *inst,
                             const LibertyCell *to_cell)
 {
+  for (Mode *mode : modes_)
+    mode->sdc()->replaceEquivCellBefore(inst, to_cell);
   if (graph_) {
     InstancePinIterator *pin_iter = network_->pinIterator(inst);
     while (pin_iter->hasNext()) {

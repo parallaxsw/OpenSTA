@@ -1131,6 +1131,8 @@ public:
                          const Pin *to_pin,
                          const TimingArcSet *arc_set) const;
   bool hasAnnotatedDelay(const Pin *pin) const;
+  void replaceEquivCellBefore(const Instance *inst,
+                              const LibertyCell *to_cell);
   void removeDelaySlewAnnotations();
 
   // Network edit before/after methods.
