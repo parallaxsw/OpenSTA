@@ -1,6 +1,6 @@
-# Preserve distinct conditional widths and keep one WIDTH for duplicate keys.
+# Write the default pulse width before conditional widths on the same edge.
 source helpers.tcl
-read_liberty sdf_width_modes.lib
+read_liberty write_sdf_width.lib
 read_verilog sdf_width_modes.v
 link_design top
 
