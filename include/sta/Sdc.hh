@@ -1131,6 +1131,8 @@ public:
                          const Pin *to_pin,
                          const TimingArcSet *arc_set) const;
   bool hasAnnotatedDelay(const Pin *pin) const;
+  void replaceEquivCellBefore(const Instance *inst,
+                              const LibertyCell *to_cell);
   void removeDelaySlewAnnotations();
 
   // Network edit before/after methods.
@@ -1169,6 +1171,9 @@ public:
   bool isConstrainedEnd(const Pin *pin) const;
 
 protected:
+  void replaceAnnotatedDelayArcs(const Instance *inst,
+                                 const TimingArcSet *from_set,
+                                 const TimingArcSet *to_set);
   void portMembers(const Port *port,
                    PortSeq &ports) const;
   void initVariables();

@@ -205,6 +205,7 @@ record_public_tests {
   read_saif_null_instance
   read_sdf_width
   read_spef_twice
+  replace_cell_assigned_delay
   report_checks_sorted
   report_checks_src_attr
   report_checks_summary_fields
