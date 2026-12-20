@@ -191,7 +191,8 @@ protected:
                          ArcDelayCalc *arc_delay_calc);
   void findDriverDelays(Vertex *drvr_vertex,
                         ArcDelayCalc *arc_delay_calc,
-                        LoadPinIndexMap &load_pin_index_map);
+                        LoadPinIndexMap &load_pin_index_map,
+                        FindVertexDelays *visitor);
   MultiDrvrNet *multiDrvrNet(const Vertex *drvr_vertex) const;
   MultiDrvrNet *findMultiDrvrNet(Vertex *drvr_vertex);
   MultiDrvrNet *makeMultiDrvrNet(Vertex *drvr_vertex);
@@ -201,7 +202,8 @@ protected:
                          MultiDrvrNet *multi_drvr,
                          ArcDelayCalc *arc_delay_calc,
                          const LoadPinIndexMap &load_pin_index_map,
-                         RiseFallExists &load_slew_set);
+                         RiseFallExists &load_slew_set,
+                         FindVertexDelays *visitor);
   void initLoadSlews(Vertex *drvr_vertex);
   bool findDriverEdgeDelays(Vertex *drvr_vertex,
                             const MultiDrvrNet *multi_drvr,
@@ -210,7 +212,8 @@ protected:
                             const LoadPinIndexMap &load_pin_index_map,
                             // Return values.
                             RiseFallExists &drvr_slew_set,
-                            RiseFallExists &load_slew_set);
+                            RiseFallExists &load_slew_set,
+                            FindVertexDelays *visitor);
   bool findDriverArcDelays(Vertex *drvr_vertex,
                            const MultiDrvrNet *multi_drvr,
                            Edge *edge,
@@ -238,7 +241,8 @@ protected:
   void zeroUnsetLoadSlews(const LoadPinIndexMap &load_pin_index_map,
                           RiseFallExists &load_slew_set);
   void findVertexDelay(Vertex *vertex,
-                       ArcDelayCalc *arc_delay_calc);
+                       ArcDelayCalc *arc_delay_calc,
+                       FindVertexDelays *visitor);
   DrvrLoadSlews loadSlews(const LoadPinIndexMap &load_pin_index_map);
   void enqueueCheckEdges(Vertex *vertex);
   bool loadSlewChanged(Vertex *load_vertex,
@@ -290,9 +294,11 @@ protected:
                              const RiseFall *drvr_rf,
                              const Scene *scene,
                              const MinMax *min_max);
-  void findLatchEdgeDelays(Edge *edge);
+  void findLatchEdgeDelays(Edge *edge,
+                           FindVertexDelays &visitor);
   void findCheckEdgeDelays(Edge *edge,
-                           ArcDelayCalc *arc_delay_calc);
+                           ArcDelayCalc *arc_delay_calc,
+                           FindVertexDelays &visitor);
   void deleteMultiDrvrNets();
   Slew checkEdgeClkSlew(const Vertex *from_vertex,
                         const RiseFall *from_rf,
@@ -339,8 +345,6 @@ protected:
   SearchPred *search_pred_;
   SearchPred *search_non_latch_pred_;
   BfsFwdIterator *iter_;
-  unsigned dcalc_edge_count_;
-  unsigned dcalc_check_count_;
   MultiDrvrNetMap multi_drvr_net_map_;
   std::mutex multi_drvr_lock_;
   // Percentage (0.0:1.0) change in delay that causes downstream

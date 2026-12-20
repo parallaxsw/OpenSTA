@@ -36,6 +36,8 @@ public:
   virtual ~VertexVisitor() = default;
   virtual VertexVisitor *copy() const = 0;
   virtual void visit(Vertex *vertex) = 0;
+  // Merge state from a per-thread visitor copy into this visitor.
+  virtual void finish(VertexVisitor *) {}
   void operator()(Vertex *vertex) { visit(vertex); }
 };
 

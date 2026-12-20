@@ -5,6 +5,7 @@ alwaysApply: true
 
 # OpenSTA tests and regression
 
+- **New tests:** Add new regression tests, their fixtures and golden `.ok` files, and their registrations under **`pvt/test/`**. Do not add them to the public repo's `test/` unless explicitly requested.
 - **Primary suite:** Most regression tests, Tcl drivers, and golden `.ok` files live under **`pvt/test/`** (private / separate repo, often opened as a second workspace root alongside `master`).
 - **Public subset:** **`test/`** at the OpenSTA repo root holds a smaller set of tests shipped with the public tree (e.g. `test/regression`, `*.tcl`, `*.ok` there).
 
