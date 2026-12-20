@@ -4915,78 +4915,7 @@ Sta::replaceCell(Instance *inst,
   }
 }
 
-// Move set_disable_timing on graph edges to the edges between the
-// pins that map_pin maps their ends to. Pins that do not move map
-// to themselves. Edges without a matching edge are dropped.
-static bool
-moveDisabledEdges(Sdc *sdc,
-                  Graph *graph,
-                  bool wire_edges,
-                  const std::function<const Pin* (const Pin *pin)> &map_pin)
-{
-  EdgeSeq edges;
-  for (Edge *edge : *sdc->disabledEdges()) {
-    const Pin *from = edge->from(graph)->pin();
-    const Pin *to = edge->to(graph)->pin();
-    if (edge->role()->isWire() == wire_edges
-        && (map_pin(from) != from || map_pin(to) != to))
-      edges.push_back(edge);
-  }
-  for (Edge *edge : edges) {
-    sdc->removeDisable(edge);
-    const Pin *from = map_pin(edge->from(graph)->pin());
-    const Pin *to = map_pin(edge->to(graph)->pin());
-    Vertex *from_vertex = from ? graph->pinDrvrVertex(from) : nullptr;
-    Vertex *to_vertex = to ? graph->pinLoadVertex(to) : nullptr;
-    if (from_vertex && to_vertex) {
-      VertexOutEdgeIterator edge_iter(from_vertex, graph);
-      while (edge_iter.hasNext()) {
-        Edge *to_edge = edge_iter.next();
-        if (to_edge->to(graph) == to_vertex
-            && to_edge->role() == edge->role())
-          sdc->disable(to_edge);
-      }
-    }
-  }
-  return !edges.empty();
-}
-
-static void
-updateAnnotationFlags(const Pin *pin,
-                      StaState *sta)
-{
-  Graph *graph = sta->graph();
-  if (graph) {
-    bool slew = false;
-    for (Mode *mode : sta->modes()) {
-      if (mode->sdc()->hasAnnotatedSlew(pin))
-        slew = true;
-    }
-    graph->verticesApply(pin, [slew] (Vertex *vertex) {
-      vertex->setSlewAnnotated(slew);
-    });
-    auto update_edge = [sta](Edge *edge) {
-      Graph *graph = sta->graph();
-      bool delay = false;
-      const Pin *from_pin = edge->from(graph)->pin();
-      const Pin *to_pin = edge->to(graph)->pin();
-      for (Mode *mode : sta->modes()) {
-        if (mode->sdc()->hasAnnotatedDelay(from_pin, to_pin,
-                                           edge->timingArcSet()))
-          delay = true;
-      }
-      edge->setDelayAnnotated(delay);
-    };
-    graph->verticesApply(pin, [graph, &update_edge] (Vertex *vertex) {
-      VertexOutEdgeIterator out_iter(vertex, graph);
-      while (out_iter.hasNext())
-        update_edge(out_iter.next());
-      VertexInEdgeIterator in_iter(vertex, graph);
-      while (in_iter.hasNext())
-        update_edge(in_iter.next());
-    });
-  }
-}
+////////////////////////////////////////////////////////////////
 
 // Wire edges to and from the pin move with the pin.
 void
@@ -4998,17 +4927,83 @@ Sta::moveConstraints(const Pin *from,
     Sdc *sdc = mode->sdc();
     moved |= sdc->moveConstraints(from, to);
     if (graph_)
-      moved |= moveDisabledEdges(sdc, graph_, true,
+      moved |= moveDisabledEdges(sdc, true,
                                  [from, to](const Pin *pin) {
                                    return pin == from ? to : pin;
                                  });
   }
   if (graph_) {
-    updateAnnotationFlags(from, this);
-    updateAnnotationFlags(to, this);
+    updateAnnotationFlags(from);
+    updateAnnotationFlags(to);
   }
   if (moved)
     constraintsMoved();
+}
+
+void
+Sta::updateAnnotationFlags(const Pin *pin)
+{
+  bool slew = false;
+  for (Mode *mode : modes_) {
+    if (mode->sdc()->hasAnnotatedSlew(pin))
+      slew = true;
+  }
+  graph_->verticesApply(pin, [slew](Vertex *vertex) {
+    vertex->setSlewAnnotated(slew);
+  });
+  auto update_edge = [this](Edge *edge) {
+    bool delay = false;
+    const Pin *from_pin = edge->from(graph_)->pin();
+    const Pin *to_pin = edge->to(graph_)->pin();
+    for (Mode *mode : modes_) {
+      if (mode->sdc()->hasAnnotatedDelay(from_pin, to_pin, edge->timingArcSet()))
+        delay = true;
+    }
+    edge->setDelayAnnotated(delay);
+  };
+  graph_->verticesApply(pin, [this, &update_edge](Vertex *vertex) {
+    VertexOutEdgeIterator out_iter(vertex, graph_);
+    while (out_iter.hasNext())
+      update_edge(out_iter.next());
+    VertexInEdgeIterator in_iter(vertex, graph_);
+    while (in_iter.hasNext())
+      update_edge(in_iter.next());
+  });
+}
+
+// Move set_disable_timing on graph edges to the edges between the
+// pins that map_pin maps their ends to. Pins that do not move map
+// to themselves. Edges without a matching edge are dropped.
+bool
+Sta::moveDisabledEdges(Sdc *sdc,
+                       bool wire_edges,
+                       const std::function<const Pin* (const Pin *pin)> &map_pin)
+{
+  EdgeSeq edges;
+  for (Edge *edge : *sdc->disabledEdges()) {
+    const Pin *from = edge->from(graph_)->pin();
+    const Pin *to = edge->to(graph_)->pin();
+    if (edge->role()->isWire() == wire_edges
+        && (map_pin(from) != from
+            || map_pin(to) != to))
+      edges.push_back(edge);
+  }
+  for (Edge *edge : edges) {
+    sdc->removeDisable(edge);
+    const Pin *from = map_pin(edge->from(graph_)->pin());
+    const Pin *to = map_pin(edge->to(graph_)->pin());
+    Vertex *from_vertex = from ? graph_->pinDrvrVertex(from) : nullptr;
+    Vertex *to_vertex = to ? graph_->pinLoadVertex(to) : nullptr;
+    if (from_vertex && to_vertex) {
+      VertexOutEdgeIterator edge_iter(from_vertex, graph_);
+      while (edge_iter.hasNext()) {
+        Edge *to_edge = edge_iter.next();
+        if (to_edge->to(graph_) == to_vertex && to_edge->role() == edge->role())
+          sdc->disable(to_edge);
+      }
+    }
+  }
+  return !edges.empty();
 }
 
 // Timing arc edges of the instance move to the arcs between the pins
@@ -5028,7 +5023,7 @@ Sta::moveConstraints(const Instance *from,
     Sdc *sdc = mode->sdc();
     moved |= sdc->moveConstraints(from, to);
     if (graph_)
-      moved |= moveDisabledEdges(sdc, graph_, false, map_pin);
+      moved |= moveDisabledEdges(sdc, false, map_pin);
   }
   if (moved)
     constraintsMoved();
@@ -5057,6 +5052,8 @@ Sta::constraintsMoved()
   search_->arrivalsInvalid();
   power_->activitiesInvalid();
 }
+
+////////////////////////////////////////////////////////////////
 
 Net *
 Sta::makeNet(const char *name,
