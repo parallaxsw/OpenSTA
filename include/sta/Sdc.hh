@@ -1171,9 +1171,9 @@ public:
   bool isConstrainedEnd(const Pin *pin) const;
 
 protected:
-  void replaceAnnotatedDelayArcs(const Pin *from_pin,
-                                 const Pin *to_pin,
-                                 const LibertyCell *to_cell);
+  void replaceAnnotatedDelayArcs(const Instance *inst,
+                                 const TimingArcSet *from_set,
+                                 const TimingArcSet *to_set);
   void portMembers(const Port *port,
                    PortSeq &ports) const;
   void initVariables();
