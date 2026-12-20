@@ -1117,6 +1117,7 @@ public:
   void delaysInvalid() const;
   // Invalidate all arrival and required times.
   void arrivalsInvalid();
+  void requiredsInvalid();
   PinSet startpointPins();
   PinSet endpointPins();
   VertexSet &endpoints();

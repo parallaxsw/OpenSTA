@@ -3064,6 +3064,12 @@ Sta::arrivalsInvalid()
 }
 
 void
+Sta::requiredsInvalid()
+{
+  search_->requiredsInvalid();
+}
+
+void
 Sta::ensureClkArrivals()
 {
   searchPreamble();
