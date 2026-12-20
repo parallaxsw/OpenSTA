@@ -1,4 +1,4 @@
-# Write the default pulse width before conditional widths on the same edge.
+# Write conditional and unconditional WIDTH checks on the same pin.
 source helpers.tcl
 read_liberty write_sdf_width.lib
 read_verilog sdf_width_modes.v

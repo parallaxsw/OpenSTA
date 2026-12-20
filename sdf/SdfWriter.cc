@@ -530,7 +530,6 @@ SdfWriter::writeTimingChecks(const Instance *inst,
                              bool &inst_header)
 {
   bool check_header = false;
-  EdgeSeq conditional_widths;
 
   InstancePinIterator *pin_iter = network_->pinIterator(inst);
   while (pin_iter->hasNext()) {
@@ -552,20 +551,13 @@ SdfWriter::writeTimingChecks(const Instance *inst,
           sdf_check = "REMOVAL";
         else if (role == TimingRole::width()) {
           ensureTimingCheckheaders(check_header, inst, inst_header);
-          if (edge->timingArcSet()->sdfCond().empty())
-            writeWidthCheck(pin, edge);
-          else
-            conditional_widths.push_back(edge);
+          writeWidthCheck(pin, edge);
         }
         if (sdf_check) {
           ensureTimingCheckheaders(check_header, inst, inst_header);
           writeCheck(edge, sdf_check);
         }
       }
-      // A later unconditional WIDTH would overwrite the mode-specific limits.
-      for (Edge *edge : conditional_widths)
-        writeWidthCheck(pin, edge);
-      conditional_widths.clear();
       float min_period;
       bool exists;
       graph_delay_calc_->minPeriod(pin, scene_, min_period, exists);
