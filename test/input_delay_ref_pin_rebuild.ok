@@ -17,13 +17,13 @@ Path Type: max
    0.00  500.00   clock network delay (ideal)
    0.00  500.00   clock reconvergence pessimism
          500.00 ^ r1/CLK (DFFHQx4_ASAP7_75t_R)
- -11.41  488.59   library setup time
-         488.59   data required time
+ -13.11  486.89   library setup time
+         486.89   data required time
 ---------------------------------------------------------
-         488.59   data required time
+         486.89   data required time
         -100.00   data arrival time
 ---------------------------------------------------------
-         388.59   slack (MET)
+         386.89   slack (MET)
 
 
 === before rebuild: in2 (control) ===
@@ -73,13 +73,13 @@ Path Type: max
    0.00  500.00   clock network delay (ideal)
    0.00  500.00   clock reconvergence pessimism
          500.00 ^ r1/CLK (DFFHQx4_ASAP7_75t_R)
- -11.41  488.59   library setup time
-         488.59   data required time
+ -13.11  486.89   library setup time
+         486.89   data required time
 ---------------------------------------------------------
-         488.59   data required time
+         486.89   data required time
         -100.00   data arrival time
 ---------------------------------------------------------
-         388.59   slack (MET)
+         386.89   slack (MET)
 
 
 === after rebuild: in2 (control) ===

@@ -17,7 +17,13 @@ RUN sed -i s/mirror.centos.org/vault.centos.org/g /etc/yum.repos.d/*.repo \
 RUN ln -sf /usr/bin/cmake3 /usr/bin/cmake
 
 # Download Bison
-RUN wget https://mirrors.kernel.org/gnu/bison/bison-3.8.2.tar.gz && \
+RUN mirrors="https://ftpmirror.gnu.org/gnu \
+             https://ftp.gnu.org/gnu \
+             https://mirrors.kernel.org/gnu"; \
+    for mirror in $mirrors; do \
+        wget --timeout=20 --tries=2 -O bison-3.8.2.tar.gz \
+            "$mirror/bison/bison-3.8.2.tar.gz" && break; \
+    done && \
     tar -xvf bison-3.8.2.tar.gz && \
     rm bison-3.8.2.tar.gz
 

@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -1117,6 +1118,7 @@ public:
   void delaysInvalid() const;
   // Invalidate all arrival and required times.
   void arrivalsInvalid();
+  void requiredsInvalid();
   PinSet startpointPins();
   PinSet endpointPins();
   VertexSet &endpoints();
@@ -1631,6 +1633,10 @@ public:
   ////////////////////////////////////////////////////////////////
 
 protected:
+  void updateAnnotationFlags(const Pin *pin);
+  bool moveDisabledEdges(Sdc *sdc,
+                         bool wire_edges,
+                         const std::function<const Pin* (const Pin *pin)> &map_pin);
   void constraintsMoved();
   void deletePinConstraintsBefore(const Pin *pin);
   // Default constructors that are called by makeComponents in the Sta

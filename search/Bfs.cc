@@ -133,7 +133,7 @@ BfsIterator::visit(Level to_level,
     Level level = first_level_;
     VertexSeq &level_vertices = queue_[level];
     incrLevel(first_level_);
-    // Note that ArrivalVisitor::enqueueRefPinInputDelays may enqueue
+    // Note that GraphDelayCalc::findVertexDelay may enqueue
     // vertices at this level so range iteration fails if the vector grows.
     while (!level_vertices.empty()) {
       Vertex *vertex = level_vertices.back();

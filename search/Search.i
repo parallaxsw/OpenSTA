@@ -153,6 +153,13 @@ arrivals_invalid()
   sta->arrivalsInvalid();
 }
 
+void
+requireds_invalid()
+{
+  Sta *sta = Sta::sta();
+  sta->requiredsInvalid();
+}
+
 PinSet
 endpoints()
 {

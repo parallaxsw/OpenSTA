@@ -689,11 +689,11 @@ GraphDelayCalc::findVertexDelay(Vertex *vertex,
   debugPrint(debug_, "delay_calc", 2, "find delays {} ({})",
              vertex->to_string(this),
              network_->cellName(network_->instance(pin)));
+  // A reference-pin edge can make an input port a non-root. Bidirect port
+  // drivers can also be enqueued by their load vertices.
   if (vertex->isRoot()
-      // Bidirect port drivers are enqueued by their load vertex in
-      // annotateLoadDelays.
-      || (vertex->isBidirectDriver()
-          && network_->isTopLevelPort(pin)))
+      || (network_->isTopLevelPort(pin)
+          && vertex->isDriver(network_)))
     seedRootSlew(vertex, arc_delay_calc);
   else if (network_->isLeaf(pin)
            && vertex->isDriver(network_)) {
