@@ -2685,6 +2685,10 @@ Search::setVertexArrivals(Vertex *vertex,
       Path *paths = new Path[path_count];
       if (prev_tag_group)
         prev_tag_group->decrRefCount();
+      if (isEndpoint(vertex))
+        // When the tag group changes the endpoint clocks may have changed
+        // which invalidates the required time.
+        requiredInvalid(vertex);
       tag_bldr->copyPaths(tag_group, paths,
                           requireds_exist_ ? prev_tag_group : nullptr, prev_paths);
       vertex->setPaths(paths);
