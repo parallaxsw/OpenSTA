@@ -178,6 +178,7 @@ record_public_tests {
   liberty_ccsn
   liberty_float_as_str
   liberty_latch3
+  liberty_leakage_bad_when
   liberty_write_escaped_names
   liberty_malformed_ports
   liberty_retain
