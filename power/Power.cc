@@ -1495,8 +1495,17 @@ Power::findInputInternalPower(const Pin *pin,
       debugPrint(debug_, "power", 2, "       when  act/ns duty  energy    power");
       const Pvt *pvt = scene->sdc()->operatingConditions(MinMax::max());
       Vertex *vertex = graph_->pinLoadVertex(pin);
-      float internal = 0.0;
+      std::vector<float> when_duties;
+      std::map<LibertyPort *, float> pg_when_duty_sum;
       for (const InternalPower *pwr : internal_pwrs) {
+        FuncExpr *when = pwr->when();
+        float when_duty = when ? whenDuty(when, inst) : 0.0;
+        when_duties.push_back(when_duty);
+        pg_when_duty_sum[pwr->relatedPgPin()] += when_duty;
+      }
+      float internal = 0.0;
+      for (size_t pwr_index = 0; pwr_index < internal_pwrs.size(); pwr_index++) {
+        const InternalPower *pwr = internal_pwrs[pwr_index];
         LibertyPort *related_pg_pin = pwr->relatedPgPin();
         float energy = 0.0;
         int rf_count = 0;
@@ -1510,11 +1519,12 @@ Power::findInputInternalPower(const Pin *pin,
         }
         if (rf_count)
           energy /= rf_count;  // average non-inf energies
-        float duty = 1.0;      // fallback default
         FuncExpr *when = pwr->when();
-        // Weight each group by P(when).
-        if (when)
-          duty = whenDuty(when, inst);
+        // Weight each group by P(when). Groups without a when cover the
+        // states no when condition of the same pg pin covers.
+        float duty = when
+          ? when_duties[pwr_index]
+          : std::max(1.0F - pg_when_duty_sum[related_pg_pin], 0.0F);
         float port_internal = energy * duty * activity.density();
         debugPrint(debug_, "power", 2, " {} {}  {:.2f}  {:.2f} {:9.2e} {:9.2e} {}",
                    port->name(), when ? when->to_string() : "",
