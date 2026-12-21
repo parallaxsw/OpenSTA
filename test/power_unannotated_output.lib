@@ -1,0 +1,219 @@
+library (power_unannotated_output) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1nW";
+  capacitive_load_unit (1,ff);
+  pulling_resistance_unit : "1kohm";
+  nom_process : 1.0;
+  nom_temperature : 25.0;
+  nom_voltage : 1.1;
+
+  /* Register with outputs that have no function: Z from A and QM from CK. */
+  cell (DFF_FUNCLESS) {
+    ff (IQ, IQN) {
+      next_state : "D";
+      clocked_on : "CK";
+    }
+    pin (D) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (A) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (CK) {
+      direction : input;
+      capacitance : 1.0;
+      clock : true;
+    }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      timing () {
+        related_pin : "CK";
+        timing_type : rising_edge;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+    pin (QM) {
+      direction : output;
+      timing () {
+        related_pin : "CK";
+        timing_type : rising_edge;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+    pin (Z) {
+      direction : output;
+      timing () {
+        related_pin : "A";
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+  }
+
+  /* Scan register whose Q function is only in its test_cell. */
+  cell (SDFF_TEST_CELL) {
+    pin (D) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (SI) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (SE) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (CK) {
+      direction : input;
+      capacitance : 1.0;
+      clock : true;
+    }
+    pin (Q) {
+      direction : output;
+      timing () {
+        related_pin : "CK";
+        timing_type : rising_edge;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+    test_cell () {
+      ff (IQ, IQN) {
+        next_state : "D";
+        clocked_on : "CK";
+      }
+      pin (D) {
+        direction : input;
+      }
+      pin (SI) {
+        direction : input;
+        signal_type : test_scan_in;
+      }
+      pin (SE) {
+        direction : input;
+        signal_type : test_scan_enable;
+      }
+      pin (CK) {
+        direction : input;
+      }
+      pin (Q) {
+        direction : output;
+        function : "IQ";
+        signal_type : test_scan_out;
+      }
+    }
+  }
+
+  /* Scan register with its own ff whose SO function is only in its test_cell. */
+  cell (SDFF_OWN_FF) {
+    ff (IQ, IQN) {
+      next_state : "D";
+      clocked_on : "CK";
+    }
+    pin (D) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (SI) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (SE) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (CK) {
+      direction : input;
+      capacitance : 1.0;
+      clock : true;
+    }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      timing () {
+        related_pin : "CK";
+        timing_type : rising_edge;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+    pin (SO) {
+      direction : output;
+      timing () {
+        related_pin : "CK";
+        timing_type : rising_edge;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+    test_cell () {
+      ff (IQ, IQN) {
+        next_state : "(D & !SE) | (SI & SE)";
+        clocked_on : "CK";
+      }
+      pin (D) {
+        direction : input;
+      }
+      pin (SI) {
+        direction : input;
+        signal_type : test_scan_in;
+      }
+      pin (SE) {
+        direction : input;
+        signal_type : test_scan_enable;
+      }
+      pin (CK) {
+        direction : input;
+      }
+      pin (Q) {
+        direction : output;
+        function : "IQ";
+      }
+      pin (SO) {
+        direction : output;
+        function : "IQ";
+        signal_type : test_scan_out;
+      }
+    }
+  }
+
+  cell (INV) {
+    pin (A) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (Y) {
+      direction : output;
+      function : "!A";
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+  }
+}
