@@ -1718,7 +1718,7 @@ The `report_check_types` command reports the slack for each type of timing and d
     [<a href="#opt-report_checks-sort_by_slack">-sort_by_slack</a>]
     [<a href="#opt-report_checks-path_group">-path_group</a> group_name]
     [<a href="#opt-report_checks-format">-format</a> full|full_clock|full_clock_expanded|short|end|slack_only|summary|json]
-    [<a href="#opt-report_checks-fields">-fields</a> capacitance|slew|fanout|input_pin|net|src_attr|variation]
+    [<a href="#opt-report_checks-fields">-fields</a> capacitance|slew|fanout|input_pin|net|src_attr|variation|wire]
     [<a href="#opt-report_checks-digits">-digits</a> digits]
     [<a href="#opt-report_checks-no_line_splits">-no_line_splits</a>]
     [&gt; filename]
@@ -1803,10 +1803,10 @@ See `set_false_path` for a description of allowed from_list, through_list and to
   - `full_clock_expanded`: Report path start and end points, the path, and the source and target clock paths. If the clock is generated and propagated, the path from the clock source pin is also reported.
   - `short`: Report only path start and end points.
   - `summary`: Report only path ends with delay. See `-fields` for additional columns.
-  - `json`: Report in json format. `-fields` is ignored.
+  - `json`: Report in json format. `-fields` is ignored except for `wire`.
 
 `-fields` {: #opt-report_checks-fields }
-: List of capacitance|slew|input_pins|hierarchical_pins|net|fanout|src_attr|variation. With `-format summary`, capacitance, slew, fanout and src_attr are each reported in a startpoint and an endpoint column; the other fields are ignored. Capacitance and fanout are only reported for driver pins.
+: List of capacitance|slew|input_pins|hierarchical_pins|net|fanout|src_attr|variation|wire. With `-format summary`, capacitance, slew, fanout and src_attr are each reported in a startpoint and an endpoint column; the other fields are ignored. Capacitance and fanout are only reported for driver pins. `wire` applies to `-format json` only; it marks each path point with whether it is reached over a wire or through a cell.
 
 `-digits` {: #opt-report_checks-digits }
 : Number of digits to print after the decimal point. The default value is the variable sta_report_default_digits.

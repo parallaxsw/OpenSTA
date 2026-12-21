@@ -247,6 +247,7 @@ ReportPath::setReportFields(const StringSeq &fields)
   report_input_pin_ = false;
   report_hier_pins_ = false;
   report_net_ = false;
+  report_wire_ = false;
 
   for (const std::string &field_name : fields) {
     if (field_name == "input_pin")
@@ -255,6 +256,8 @@ ReportPath::setReportFields(const StringSeq &fields)
       report_hier_pins_ = true;
     else if (field_name == "net")
       report_net_ = true;
+    else if (field_name == "wire")
+      report_wire_ = true;
     else {
       ReportField *field = findField(field_name);
       if (field)
@@ -1295,6 +1298,14 @@ ReportPath::reportJson(const PathExpanded &expanded,
       result += sta::format("{:>{}}    \"net\": \"{}\",\n",
                             "", indent,
                             sdc_network_->pathName(net));
+    }
+
+    if (report_wire_) {
+      const Edge *prev_edge = path->prevEdge(this);
+      if (prev_edge)
+        result += sta::format("{:>{}}    \"wire\": {},\n",
+                              "", indent,
+                              prev_edge->isWire());
     }
 
     PinSeq pins_above;
