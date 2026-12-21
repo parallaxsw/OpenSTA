@@ -1435,9 +1435,11 @@ The `replace_cell` command changes the cell of an instance. The replacement cell
 
 <pre><code>report_activity_annotation
     [<a href="#opt-report_activity_annotation-report_unannotated">-report_unannotated</a>]
-    [<a href="#opt-report_activity_annotation-report_annotated">-report_annotated</a>]</code></pre>
+    [<a href="#opt-report_activity_annotation-report_annotated">-report_annotated</a>]
+    [<a href="#opt-report_activity_annotation-average_activity">-average_activity</a>]
+    [<a href="#opt-report_activity_annotation-group">-group</a> group]</code></pre>
 
-Report a summary of pins that are annotated by `read_vcd`, `read_saif` or `set_power_activity`. Sequential internal pins and hierarchical pins are ignored.
+Report annotated pins, unannotated pins, or average net activity.
 
 ### Options
 
@@ -1446,6 +1448,13 @@ Report a summary of pins that are annotated by `read_vcd`, `read_saif` or `set_p
 
 `-report_annotated` {: #opt-report_activity_annotation-report_annotated }
 : Report annotated pins.
+
+`-average_activity` {: #opt-report_activity_annotation-average_activity }
+: Report average net activity by driver group.
+
+`-group` {: #opt-report_activity_annotation-group }
+: Net driver group; requires -average_activity. Valid groups are
+        sequential, combinational, clock, macro, pad, and primary_input.
 
 ## report_aggressors
 

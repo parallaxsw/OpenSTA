@@ -3,6 +3,12 @@
 This file summarizes user visible changes for each release.
 See [API changes](ApiChanges.md) for changes to the STA API.
 
+## 2026/12/20
+
+The `report_activity_annotation -average_activity` option reports net toggle
+counts and toggle rates grouped by driver type. The `-group` option selects
+one driver group and requires `-average_activity`.
+
 ## 2026/12/11
 
 Minimum period and pulse width checks on input pins are now calculated

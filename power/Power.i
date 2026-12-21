@@ -86,6 +86,27 @@ report_power_insts_json(const InstanceSeq insts,
   sta->reportPowerInstsJson(insts, scene, digits);
 }
 
+static NetActivityGroup
+parseNetActivityGroup(const char *group_name)
+{
+  if (group_name == nullptr || group_name[0] == '\0'
+      || stringEqual(group_name, "all"))
+    return NetActivityGroup::all;
+  if (stringEqual(group_name, "sequential"))
+    return NetActivityGroup::sequential;
+  if (stringEqual(group_name, "combinational"))
+    return NetActivityGroup::combinational;
+  if (stringEqual(group_name, "clock"))
+    return NetActivityGroup::clock;
+  if (stringEqual(group_name, "macro"))
+    return NetActivityGroup::macro;
+  if (stringEqual(group_name, "pad"))
+    return NetActivityGroup::pad;
+  if (stringEqual(group_name, "primary_input"))
+    return NetActivityGroup::primary_input;
+  return NetActivityGroup::all;
+}
+
 ////////////////////////////////////////////////////////////////
 
 static void
@@ -229,11 +250,20 @@ read_saif_file(const char *filename,
 
 void
 report_activity_annotation_cmd(bool report_unannotated,
-                               bool report_annotated)
+                               bool report_annotated,
+                               bool average_activity,
+                               const char *group_name,
+                               const Scene *scene,
+                               int digits)
 {
-  Power *power = Sta::sta()->power();
+  Sta *sta = Sta::sta();
+  Power *power = sta->power();
   power->reportActivityAnnotation(report_unannotated,
-                                  report_annotated);
+                                  report_annotated,
+                                  average_activity,
+                                  parseNetActivityGroup(group_name),
+                                  scene,
+                                  digits);
 }
 
 
