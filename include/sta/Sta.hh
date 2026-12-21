@@ -1633,6 +1633,7 @@ public:
   ////////////////////////////////////////////////////////////////
 
 protected:
+  void inputDelayInvalid(const Pin *pin);
   void updateAnnotationFlags(const Pin *pin);
   bool moveDisabledEdges(Sdc *sdc,
                          bool wire_edges,
