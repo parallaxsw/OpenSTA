@@ -64,6 +64,8 @@ public:
   // Invalidate vertex and downstream delays/slews.
   void delayInvalid(Vertex *vertex);
   void delayInvalid(const Pin *pin);
+  // Invalidate the delays of the drivers on a net whose loads changed.
+  void loadsChanged(Vertex *drvr_vertex);
   void deleteVertexBefore(Vertex *vertex);
   void levelChangedBefore(Vertex *vertex);
   // Reset to virgin state.
