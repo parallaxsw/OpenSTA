@@ -2804,7 +2804,9 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
       if (invert_attr)
         getAttrBool(invert_attr, invert, exists);
 
-      IntSeq edges = readGeneratedClockEdges(gen_clk_group);
+      IntSeq edges;
+      if (!readGeneratedClockEdges(cell, gen_clk_group, name, edges))
+        return;
       FloatSeq edge_shifts = readGeneratedClockShifts(gen_clk_group);
       cell->makeLibertyGenClk(name.c_str(),
                               clock_pin.c_str(),
@@ -2823,16 +2825,26 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
     warn(1344, gen_clk_group, "generated_clock missing name.");
 }
 
-IntSeq
-LibertyReader::readGeneratedClockEdges(const LibertyGroup *gen_clk_group)
+bool
+LibertyReader::readGeneratedClockEdges(const LibertyCell *cell,
+                                       const LibertyGroup *gen_clk_group,
+                                       const std::string &name,
+                                       // Return value.
+                                       IntSeq &edges)
 {
-  IntSeq edges;
   const LibertyComplexAttr *edges_attr = gen_clk_group->findComplexAttr("edges");
   if (edges_attr) {
-    for (float value : readFloatSeq(edges_attr, 1.0F))
-      edges.push_back(static_cast<int>(value));
+    for (float value : readFloatSeq(edges_attr, 1.0F)) {
+      int edge = static_cast<int>(value);
+      if (edge != value) {
+        warn(1316, gen_clk_group, "cell {} generated_clock {} edges must be integers.",
+             cell->name(), name);
+        return false;
+      }
+      edges.push_back(edge);
+    }
   }
-  return edges;
+  return true;
 }
 
 FloatSeq

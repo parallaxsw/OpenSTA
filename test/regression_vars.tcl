@@ -159,6 +159,7 @@ record_public_tests {
   equiv_cells_ff_latch
   genclk
   genclk_edges_redefine
+  genclk_fractional_edges
   genclk_timing
   get_filter
   get_is_buffer
