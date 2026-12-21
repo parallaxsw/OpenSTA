@@ -1,0 +1,90 @@
+library (power_internal_when_default_output) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1nW";
+  capacitive_load_unit (1,ff);
+  pulling_resistance_unit : "1kohm";
+  nom_process : 1.0;
+  nom_temperature : 25.0;
+  nom_voltage : 1.0;
+
+  /* Z changes on A1 only when A2 is 1, which the when group covers. */
+  cell (AND_WHEN_DEFAULT) {
+    pin (A1) { direction : input; capacitance : 1.0; }
+    pin (A2) { direction : input; capacitance : 1.0; }
+    pin (Z) {
+      direction : output;
+      function : "A1 & A2";
+      internal_power () {
+        related_pin : "A1";
+        when : "A2";
+        rise_power (scalar) { values ("1.0"); }
+        fall_power (scalar) { values ("1.0"); }
+      }
+      internal_power () {
+        related_pin : "A1";
+        rise_power (scalar) { values ("9.0"); }
+        fall_power (scalar) { values ("9.0"); }
+      }
+      internal_power () {
+        related_pin : "A2";
+        rise_power (scalar) { values ("1.0"); }
+        fall_power (scalar) { values ("1.0"); }
+      }
+    }
+  }
+
+  /* The group without when covers the A changes with B at 0. */
+  cell (XOR_WHEN_DEFAULT) {
+    pin (A) { direction : input; capacitance : 1.0; }
+    pin (B) { direction : input; capacitance : 1.0; }
+    pin (Z) {
+      direction : output;
+      function : "A ^ B";
+      internal_power () {
+        related_pin : "A";
+        when : "B";
+        rise_power (scalar) { values ("1.0"); }
+        fall_power (scalar) { values ("1.0"); }
+      }
+      internal_power () {
+        related_pin : "A";
+        rise_power (scalar) { values ("3.0"); }
+        fall_power (scalar) { values ("3.0"); }
+      }
+      internal_power () {
+        related_pin : "B";
+        rise_power (scalar) { values ("2.0"); }
+        fall_power (scalar) { values ("2.0"); }
+      }
+    }
+  }
+
+  /* CK is not in the function of Q; the group without when covers EN at 0. */
+  cell (DFF_WHEN_DEFAULT) {
+    ff (IQ, IQN) {
+      next_state : "D";
+      clocked_on : "CK";
+    }
+    pin (D) { direction : input; capacitance : 1.0; }
+    pin (EN) { direction : input; capacitance : 1.0; }
+    pin (CK) { direction : input; capacitance : 1.0; clock : true; }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      internal_power () {
+        related_pin : "CK";
+        when : "EN";
+        rise_power (scalar) { values ("4.0"); }
+        fall_power (scalar) { values ("4.0"); }
+      }
+      internal_power () {
+        related_pin : "CK";
+        rise_power (scalar) { values ("20.0"); }
+        fall_power (scalar) { values ("20.0"); }
+      }
+    }
+  }
+}

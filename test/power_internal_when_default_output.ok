@@ -1,0 +1,6 @@
+   Internal  Switching    Leakage      Total
+      Power      Power      Power      Power (Watts)
+--------------------------------------------
+ 4.0000e-07 0.0000e+00 0.0000e+00 4.0000e-07 u_dff
+ 1.0000e-07 0.0000e+00 0.0000e+00 1.0000e-07 u_xor
+ 2.5000e-08 0.0000e+00 0.0000e+00 2.5000e-08 u_and

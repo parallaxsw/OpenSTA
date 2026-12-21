@@ -876,6 +876,7 @@ float
 Power::evalDiffDuty(FuncExpr *expr,
                     LibertyPort *from_port,
                     FuncExpr *when,
+                    const std::vector<FuncExpr *> &covered,
                     const Instance *inst)
 {
   DdNode *bdd = bdd_.funcBdd(expr);
@@ -884,13 +885,17 @@ Power::evalDiffDuty(FuncExpr *expr,
   DdNode *diff = Cudd_bddBooleanDiff(bdd_.cuddMgr(), bdd, var_index);
   Cudd_Ref(diff);
   // Weight state dependent internal power groups by P(when).
-  if (when) {
-    DdNode *when_bdd = whenBdd(when, inst);
-    DdNode *diff_when = Cudd_bddAnd(bdd_.cuddMgr(), diff, when_bdd);
-    Cudd_Ref(diff_when);
-    Cudd_RecursiveDeref(bdd_.cuddMgr(), when_bdd);
+  DdNode *cond_bdd = nullptr;
+  if (when)
+    cond_bdd = whenBdd(when, inst);
+  else if (!covered.empty())
+    cond_bdd = uncoveredBdd(covered, inst);
+  if (cond_bdd) {
+    DdNode *diff_cond = Cudd_bddAnd(bdd_.cuddMgr(), diff, cond_bdd);
+    Cudd_Ref(diff_cond);
+    Cudd_RecursiveDeref(bdd_.cuddMgr(), cond_bdd);
     Cudd_RecursiveDeref(bdd_.cuddMgr(), diff);
-    diff = diff_when;
+    diff = diff_cond;
   }
   float duty = evalBddDuty(diff, inst);
 
@@ -1583,13 +1588,23 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
   const LibertyPort *to_scene_port = to_port->scenePort(scene, min_max);
   FuncExpr *func = to_port->function();
 
+  std::map<std::pair<const LibertyPort *, LibertyPort *>,
+           std::vector<FuncExpr *>> related_whens;
+  for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
+    FuncExpr *when = pwr->when();
+    if (when)
+      related_whens[{pwr->relatedPort(), pwr->relatedPgPin()}].push_back(when);
+  }
+
   std::map<LibertyPort *, float> pg_duty_sum;
   for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
     const LibertyPort *from_scene_port = pwr->relatedPort();
     if (from_scene_port) {
       const Pin *from_pin = findLinkPin(inst, from_scene_port);
       float from_density = findActivity(from_pin).density();
-      float duty = findInputDuty(inst, func, pwr);
+      float duty = findInputDuty(inst, func, pwr,
+                                 related_whens[{from_scene_port,
+                                                pwr->relatedPgPin()}]);
       LibertyPort *related_pg_pin = pwr->relatedPgPin();
       // Note related_pg_pin may be null.
       pg_duty_sum[related_pg_pin] += from_density * duty;
@@ -1602,7 +1617,9 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
   for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
     FuncExpr *when = pwr->when();
     LibertyPort *related_pg_pin = pwr->relatedPgPin();
-    float duty = findInputDuty(inst, func, pwr);
+    float duty = findInputDuty(inst, func, pwr,
+                               related_whens[{pwr->relatedPort(),
+                                              related_pg_pin}]);
     Vertex *from_vertex = nullptr;
     bool positive_unate = true;
     const LibertyPort *from_scene_port = pwr->relatedPort();
@@ -1652,7 +1669,8 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
 float
 Power::findInputDuty(const Instance *inst,
                      FuncExpr *func,
-                     const InternalPower *pwr)
+                     const InternalPower *pwr,
+                     const std::vector<FuncExpr *> &covered)
 {
   const LibertyPort *from_scene_port = pwr->relatedPort();
   if (from_scene_port) {
@@ -1663,11 +1681,18 @@ Power::findInputDuty(const Instance *inst,
       FuncExpr *when = pwr->when();
       Vertex *from_vertex = graph_->pinLoadVertex(from_pin);
       if (func && func->hasPort(from_port)) {
-        float duty = evalDiffDuty(func, from_port, when, inst);
+        float duty = evalDiffDuty(func, from_port, when, covered, inst);
         return duty;
       }
       else if (when)
         return whenDuty(when, inst);
+      else if (!covered.empty()) {
+        DdNode *bdd = uncoveredBdd(covered, inst);
+        float duty = evalBddDuty(bdd, inst);
+        Cudd_RecursiveDeref(bdd_.cuddMgr(), bdd);
+        bdd_.clearVarMap();
+        return duty;
+      }
       else if (scene_->mode()->clkNetwork()->isClock(from_vertex->pin()))
         return 0.5;
       return 0.5;
@@ -1768,6 +1793,24 @@ Power::whenDuty(FuncExpr *when,
   Cudd_RecursiveDeref(bdd_.cuddMgr(), bdd);
   bdd_.clearVarMap();
   return duty;
+}
+
+DdNode *
+Power::uncoveredBdd(const std::vector<FuncExpr *> &whens,
+                    const Instance *inst)
+{
+  DdManager *cudd_mgr = bdd_.cuddMgr();
+  DdNode *covered = Cudd_ReadLogicZero(cudd_mgr);
+  Cudd_Ref(covered);
+  for (FuncExpr *when : whens) {
+    DdNode *when_bdd = whenBdd(when, inst);
+    DdNode *covered1 = Cudd_bddOr(cudd_mgr, covered, when_bdd);
+    Cudd_Ref(covered1);
+    Cudd_RecursiveDeref(cudd_mgr, when_bdd);
+    Cudd_RecursiveDeref(cudd_mgr, covered);
+    covered = covered1;
+  }
+  return Cudd_Not(covered);
 }
 
 DdNode *

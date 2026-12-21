@@ -198,6 +198,7 @@ record_public_tests {
   power_clock_gate_test_enable
   power_delay_change
   power_internal_when_default
+  power_internal_when_default_output
   power_leakage_when_output
   power_slew_limit
   prima3
