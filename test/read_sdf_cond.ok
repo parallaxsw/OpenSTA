@@ -1,0 +1,8 @@
+CLK -> Q Reg Clk to Q
+  Condition: DE
+  ^ -> ^ 30:30
+  ^ -> v 32:32
+CLK -> D setup
+  Condition: DE
+  ^ -> ^ 25:25
+  ^ -> v 12:12

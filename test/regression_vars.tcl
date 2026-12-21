@@ -203,6 +203,7 @@ record_public_tests {
   prima10
   prima_singular
   read_saif_null_instance
+  read_sdf_cond
   read_sdf_width
   read_spef_twice
   replace_cell_assigned_delay
