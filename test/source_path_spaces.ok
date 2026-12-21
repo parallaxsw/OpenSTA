@@ -1,0 +1,8 @@
+exit status 0
+sourced source_path_spaces dir/cmd file.tcl
+exit status 0
+sourced source_path_spaces {dir} [dir] $dir/cmd file.tcl
+exit status 0
+puts "init file sourced"
+init file sourced
+sourced source_path_spaces {dir} [dir] $dir/cmd file.tcl
