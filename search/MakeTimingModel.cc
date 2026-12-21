@@ -222,7 +222,19 @@ MakeTimingModel::makePorts()
       }
       delete member_iter;
     }
-    else if (!network_->isBundle(port)) {
+    else if (network_->isBundle(port)) {
+      ConcretePortSeq *members = new ConcretePortSeq;
+      PortMemberIterator *member_iter = network_->memberIterator(port);
+      while (member_iter->hasNext()) {
+        Port *member = member_iter->next();
+        LibertyPort *lib_member = cell_->findLibertyPort(network_->name(member));
+        if (lib_member)
+          members->push_back(lib_member);
+      }
+      delete member_iter;
+      lib_builder_->makeBundlePort(cell_, port_name, members);
+    }
+    else {
       LibertyPort *lib_port = lib_builder_->makePort(cell_, port_name);
       lib_port->setDirection(network_->direction(port));
       Pin *pin = network_->findPin(top_inst, port);

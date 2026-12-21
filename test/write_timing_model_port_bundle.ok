@@ -1,4 +1,4 @@
-library (top) {
+library (top_model) {
   comment                        : "";
   delay_model                    : table_lookup;
   simulation                     : false;
@@ -30,7 +30,7 @@ library (top) {
     index_1("0.36562,  1.89781,  3.79562,  7.59125,  15.18250,  30.36500,  60.73000");
   }
 
-  cell ("top") {
+  cell ("top_model") {
     area : 9.044 
     is_macro_cell : true;
     pin("clk") {
@@ -109,6 +109,8 @@ library (top) {
         }
       }
     }
+    bundle("q") {
+      members("q1", "q0");
     pin("q1") {
       direction : output;
       capacitance : 0.0000;
@@ -161,6 +163,9 @@ library (top) {
         }
       }
     }
+    }
   }
 
 }
+x1 u/q1
+x0 u/q0
