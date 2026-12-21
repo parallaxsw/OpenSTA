@@ -229,7 +229,9 @@ record_public_tests {
   set_path_margin6
   sim_incr_const_func_drvr
   slash_port_test
+  spef_disconnect_hier_pin
   spef_escaped_names
+  spef_swap_hier_drvr
   sta_cmd_unknown
   suppress_msg
   swig_seq_double_free

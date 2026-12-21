@@ -1,0 +1,53 @@
+*SPEF "IEEE 1481-1998"
+*DESIGN "top"
+*DATE "Mon Dec 21 2026"
+*VENDOR "None"
+*PROGRAM "None"
+*VERSION "1.0"
+*DESIGN_FLOW "MISSING_NETS"
+*DIVIDER /
+*DELIMITER :
+*BUS_DELIMITER [ ]
+*T_UNIT 1.0 PS
+*C_UNIT 1.0 FF
+*R_UNIT 1.0 KOHM
+*L_UNIT 1.0 UH
+
+*D_NET n1 3.0
+*CONN
+*I u1:Z O
+*I s2/u:A I
+*I s3/u:A I
+*CAP
+1 u1:Z 1.0
+2 n1:1 1.5
+3 s3/u:A 0.5
+*RES
+4 u1:Z n1:1 0.1
+5 n1:1 s2/u:A 0.1
+6 n1:1 s3/u:A 0.1
+*END
+
+*D_NET n4 2.0
+*CONN
+*I s4/u:Z O
+*I u5:A I
+*CAP
+1 n4:1 1.5
+2 u5:A 0.5
+*RES
+3 s4/u:Z n4:1 0.1
+4 n4:1 u5:A 0.1
+*END
+
+*D_NET n5 8.0
+*CONN
+*I s4/u:Z O
+*I u6:A I
+*CAP
+1 n5:1 6.0
+2 u6:A 2.0
+*RES
+3 s4/u:Z n5:1 0.5
+4 n5:1 u6:A 0.5
+*END
