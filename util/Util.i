@@ -539,4 +539,21 @@ object_type(const char *obj)
   return "";
 }
 
+// Object type shared by all of the list elements, or "" if there is none.
+std::string
+object_list_type(Tcl_Obj *objects)
+{
+  Tcl_Size object_count;
+  Tcl_Obj **object_list;
+  if (Tcl_ListObjGetElements(nullptr, objects, &object_count, &object_list) == TCL_OK
+      && object_count > 0) {
+    std::string_view list_type = object_type(Tcl_GetString(object_list[0]));
+    for (Tcl_Size i = 1; i < object_count && !list_type.empty(); i++)
+      if (object_type(Tcl_GetString(object_list[i])) != list_type)
+        list_type = {};
+    return std::string(list_type);
+  }
+  return "";
+}
+
 %} // inline

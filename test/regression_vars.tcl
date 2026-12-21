@@ -157,6 +157,7 @@ record_public_tests {
   disconnect_mcp_pin
   dmp_two_pole_reduce
   equiv_cells_ff_latch
+  exception_pin_list
   genclk
   genclk_edges_redefine
   genclk_timing

@@ -1,0 +1,23 @@
+max_delay/setup group clk
+
+                                     Required  Actual
+Endpoint                               Delay   Delay   Slack
+------------------------------------------------------------
+r3/D (DFF_X1)                           9.96    0.13    9.83 (MET)
+
+group_path -name regs -from [list [get_pins {r1/CK}] [get_pins {r2/CK}] [get_pins {r3/CK}]] -through [get_pins {u1/Z}] -to [list [get_pins {r1/D}] [get_pins {r2/D}] [get_pins {r3/D}]]
+set_multicycle_path -rise_from [list [get_pins {r1/CK}] [get_pins {r2/CK}] [get_pins {r3/CK}]] 2
+set_min_delay -rise -to [list [get_pins {r1/D}] [get_pins {r2/D}] [get_pins {r3/D}]] 1.0000
+set_max_delay -from [list [get_ports {in1}] [get_pins {r1/CK}] [get_pins {r2/CK}] [get_pins {r3/CK}]] -to [list [get_pins {r1/D}] [get_pins {r2/D}] [get_pins {r3/D}]] 7.0000
+set_max_delay -fall_to [list [get_pins {r1/D}] [get_pins {r2/D}] [get_pins {r3/D}]] 5.0000
+set_false_path -hold -from [list [get_pins {r1/CK}] [get_pins {r2/CK}] [get_pins {r3/CK}]] -to [get_clocks {clk}]
+set_false_path -hold -from [list [get_pins {r1/CK}] [get_pins {r2/CK}] [get_pins {r3/CK}]] -to [list [get_pins {r1/D}] [get_pins {r2/D}] [get_pins {r3/D}]]
+set_false_path -from [list [get_pins {r1/CK}] [get_pins {r2/CK}] [get_pins {r3/CK}]] -to [list [get_pins {r1/D}] [get_pins {r2/D}] [get_pins {r3/D}]]
+max_delay/setup group clk
+
+                                     Required  Actual
+Endpoint                               Delay   Delay   Slack
+------------------------------------------------------------
+r3/D (DFF_X1)                           9.96    0.13    9.83 (MET)
+
+pin name exceptions match
