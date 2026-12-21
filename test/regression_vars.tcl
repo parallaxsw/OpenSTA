@@ -229,6 +229,7 @@ record_public_tests {
   sim_incr_const_func_drvr
   slash_port_test
   spef_escaped_names
+  spef_disconnect_pin
   sta_cmd_unknown
   suppress_msg
   swig_seq_double_free
