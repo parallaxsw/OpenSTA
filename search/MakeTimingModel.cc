@@ -222,7 +222,7 @@ MakeTimingModel::makePorts()
       }
       delete member_iter;
     }
-    else {
+    else if (!network_->isBundle(port)) {
       LibertyPort *lib_port = lib_builder_->makePort(cell_, port_name);
       lib_port->setDirection(network_->direction(port));
       Pin *pin = network_->findPin(top_inst, port);

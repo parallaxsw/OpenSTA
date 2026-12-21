@@ -261,6 +261,7 @@ record_public_tests {
   write_timing_model7
   write_timing_model8
   write_timing_model9
+  write_timing_model_port_bundle
 }
 
 define_test_group fast [group_tests all]
