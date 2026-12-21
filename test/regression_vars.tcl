@@ -239,6 +239,7 @@ record_public_tests {
   verilog_assign_alias_loop
   verilog_attribute
   verilog_bus_port_connect
+  verilog_port_bundle_bus
   verilog_port_bundle_find_pin
   verilog_port_bundle_ordered
   verilog_port_concat
