@@ -906,6 +906,18 @@ float
 Power::evalBddDuty(DdNode *bdd,
                    const Instance *inst)
 {
+  BddNodeDutyMap node_duties;
+  return evalBddDuty(bdd, inst, node_duties);
+}
+
+// Nodes with two non-constant children are cached so a node reached by
+// many paths is evaluated once. Nodes with a constant child are cheap
+// to evaluate again.
+float
+Power::evalBddDuty(DdNode *bdd,
+                   const Instance *inst,
+                   BddNodeDutyMap &node_duties)
+{
   if (Cudd_IsConstant(bdd)) {
     if (bdd == Cudd_ReadOne(bdd_.cuddMgr()))
       return 1.0;
@@ -915,23 +927,35 @@ Power::evalBddDuty(DdNode *bdd,
       criticalError(2400, "unknown cudd constant");
   }
   else {
-    float duty0 = evalBddDuty(Cudd_E(bdd), inst);
-    float duty1 = evalBddDuty(Cudd_T(bdd), inst);
-    unsigned int index = Cudd_NodeReadIndex(bdd);
-    int var_index = Cudd_ReadPerm(bdd_.cuddMgr(), index);
-    const LibertyPort *port = bdd_.varIndexPort(var_index);
-    // Expand internal (IQ) variables too; returning their duty ignored the
-    // cofactors and complement (e.g. "!IQ").
-    float var_duty;
-    if (port->direction()->isInternal())
-      var_duty = findSeqActivity(inst, const_cast<LibertyPort *>(port)).duty();
+    DdNode *node = Cudd_Regular(bdd);
+    DdNode *else_node = Cudd_E(node);
+    DdNode *then_node = Cudd_T(node);
+    bool cache_duty = !Cudd_IsConstant(else_node) && !Cudd_IsConstant(then_node);
+    float duty;
+    auto node_duty = cache_duty ? node_duties.find(node) : node_duties.end();
+    if (node_duty != node_duties.end())
+      duty = node_duty->second;
     else {
-      const Pin *pin = findLinkPin(inst, port);
-      if (pin == nullptr)
-        return 0.0;
-      var_duty = findActivity(pin).duty();
+      float duty0 = evalBddDuty(else_node, inst, node_duties);
+      float duty1 = evalBddDuty(then_node, inst, node_duties);
+      unsigned int index = Cudd_NodeReadIndex(node);
+      int var_index = Cudd_ReadPerm(bdd_.cuddMgr(), index);
+      const LibertyPort *port = bdd_.varIndexPort(var_index);
+      // Expand internal (IQ) variables too; returning their duty ignored the
+      // cofactors and complement (e.g. "!IQ").
+      float var_duty;
+      if (port->direction()->isInternal())
+        var_duty = findSeqActivity(inst, const_cast<LibertyPort *>(port)).duty();
+      else {
+        const Pin *pin = findLinkPin(inst, port);
+        if (pin == nullptr)
+          return 0.0;
+        var_duty = findActivity(pin).duty();
+      }
+      duty = duty0 * (1.0 - var_duty) + duty1 * var_duty;
+      if (cache_duty)
+        node_duties[node] = duty;
     }
-    float duty = duty0 * (1.0 - var_duty) + duty1 * var_duty;
     if (Cudd_IsComplement(bdd))
       duty = 1.0 - duty;
     return duty;
