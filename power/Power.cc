@@ -686,9 +686,9 @@ PropActivityVisitor::visit(Vertex *vertex)
         if (func == nullptr) {
           LibertyCell *test_cell = port->libertyCell()->testCell();
           if (test_cell) {
-            port = test_cell->findLibertyPort(port->name());
-            if (port)
-              func = port->function();
+            LibertyPort *test_port = test_cell->findLibertyPort(port->name());
+            if (test_port)
+              func = test_port->function();
           }
         }
         if (func) {
