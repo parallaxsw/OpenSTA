@@ -1,0 +1,22 @@
+   Internal  Switching    Leakage      Total
+      Power      Power      Power      Power (Watts)
+--------------------------------------------
+   2.69e-06   0.00e+00   4.80e-10   2.69e-06 r3
+   2.65e-06   2.62e-08   4.86e-10   2.68e-06 r2
+[
+{
+  "name": "r3",
+  "internal": 2.69e-06,
+  "switching": 0.00e+00,
+  "leakage": 4.80e-10,
+  "total": 2.69e-06
+}
+,
+{
+  "name": "r2",
+  "internal": 2.65e-06,
+  "switching": 2.62e-08,
+  "leakage": 4.86e-10,
+  "total": 2.68e-06
+}
+]
