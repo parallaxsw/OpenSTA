@@ -177,6 +177,8 @@ record_public_tests {
   liberty_arcs_one2one_2
   liberty_backslash_eol
   liberty_ccsn
+  liberty_empty_complex_attr
+  liberty_empty_define
   liberty_float_as_str
   liberty_latch3
   liberty_write_escaped_names
