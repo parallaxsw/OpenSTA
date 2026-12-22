@@ -5402,6 +5402,12 @@ Sta::connectDrvrPinAfter(Vertex *vertex)
     mode->sdc()->clkHpinDisablesChanged(pin);
     mode->clkNetwork()->connectPinAfter(pin);
   }
+  // The other drivers on the net share its load with the new driver.
+  const PinSet *drvrs = network_->drivers(pin);
+  if (drvrs) {
+    for (const Pin *drvr_pin : *drvrs)
+      graph_delay_calc_->delayInvalid(drvr_pin);
+  }
   graph_delay_calc_->delayInvalid(vertex);
   search_->requiredInvalid(vertex);
   search_->endpointInvalid(vertex);
@@ -5417,7 +5423,7 @@ Sta::connectLoadPinAfter(Vertex *vertex)
     Edge *edge = edge_iter.next();
     if (!edge->role()->isTimingCheck()) {
       Vertex *from_vertex = edge->from(graph_);
-      graph_delay_calc_->loadsChanged(from_vertex);
+      graph_delay_calc_->delayInvalid(from_vertex);
       search_->requiredInvalid(from_vertex);
       levelize_->relevelizeFrom(from_vertex);
       for (Mode *mode : modes_)
@@ -5525,7 +5531,7 @@ Sta::deleteEdge(Edge *edge)
     search_->deleteEdgeBefore(edge);
     graph_delay_calc_->delayInvalid(to);
     if (edge->role()->isWire())
-      graph_delay_calc_->loadsChanged(edge->from(graph_));
+      graph_delay_calc_->delayInvalid(edge->from(graph_));
     levelize_->relevelizeFrom(to);
     levelize_->deleteEdgeBefore(edge);
     for (Mode *mode : modes_)
@@ -5637,7 +5643,7 @@ Sta::deletePinBefore(const Pin *pin)
           Edge *edge = in_edge_iter.next();
           if (edge->role()->isWire()) {
             Vertex *from = edge->from(graph_);
-            graph_delay_calc_->loadsChanged(from);
+            graph_delay_calc_->delayInvalid(from);
             search_->requiredInvalid(from);
           }
           levelize_->deleteEdgeBefore(edge);

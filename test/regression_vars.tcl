@@ -155,7 +155,6 @@ record_public_tests {
   disable_clock_gating_check_port
   disable_clock_gating_check_sdc
   disable_timing_hier_pin_reload
-  disconnect_load_delay
   disconnect_mcp_pin
   dmp_two_pole_reduce
   equiv_cells_ff_latch
@@ -187,6 +186,12 @@ record_public_tests {
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
+  net_edit_delay1
+  net_edit_delay2
+  net_edit_delay3
+  net_edit_delay4
+  net_edit_delay5
+  net_edit_delay6
   noise_delay_settings
   non_seq_timing
   package_require

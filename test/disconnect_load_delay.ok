@@ -1,9 +1,0 @@
-both loads: 0.0469
-u3/A disconnected: 0.0163
-u3/A reconnected: 0.0469
-u3 deleted: 0.0163
-multi-driver, one load: 0.0476
-multi-driver, both loads: 0.0729
-multi-driver, u3/A disconnected: 0.0476
-multi-driver, u3/A reconnected: 0.0729
-multi-driver, u3 deleted: 0.0476

@@ -187,7 +187,6 @@ void
 GraphDelayCalc::clear()
 {
   delaysInvalid();
-  deleteMultiDrvrNets();
 }
 
 float
@@ -216,6 +215,7 @@ GraphDelayCalc::delaysInvalid()
   delays_exist_ = false;
   delays_seeded_ = false;
   iter_->clear();
+  deleteMultiDrvrNets();
   // No need to keep track of incremental updates any more.
   invalid_delays_.clear();
   invalid_check_edges_.clear();
@@ -247,26 +247,17 @@ GraphDelayCalc::delayInvalid(Vertex *vertex)
              vertex->to_string(this));
   if (delays_exist_) {
     invalid_delays_.insert(vertex);
-    // Invalidate driver that triggers dcalc for multi-driver nets.
     MultiDrvrNet *multi_drvr = multiDrvrNet(vertex);
-    if (multi_drvr)
-      invalid_delays_.insert(multi_drvr->dcalcDrvr());
-  }
-}
-
-void
-GraphDelayCalc::loadsChanged(Vertex *drvr_vertex)
-{
-  MultiDrvrNet *multi_drvr = multiDrvrNet(drvr_vertex);
-  if (multi_drvr) {
-    for (Vertex *drvr : multi_drvr->drvrs()) {
-      multi_drvr_net_map_.erase(drvr);
-      delayInvalid(drvr);
+    if (multi_drvr) {
+      // The net drivers and loads may have changed, so invalidate all of the
+      // drivers and let delay calculation remake the MultiDrvrNet.
+      for (Vertex *drvr_vertex : multi_drvr->drvrs()) {
+        multi_drvr_net_map_.erase(drvr_vertex);
+        invalid_delays_.insert(drvr_vertex);
+      }
+      delete multi_drvr;
     }
-    delete multi_drvr;
   }
-  else
-    delayInvalid(drvr_vertex);
 }
 
 void
@@ -286,15 +277,9 @@ void
 GraphDelayCalc::deleteVertexBefore(Vertex *vertex)
 {
   iter_->deleteVertexBefore(vertex);
-  if (delays_exist_)
-    invalid_delays_.erase(vertex);
-  MultiDrvrNet *multi_drvr = multiDrvrNet(vertex);
-  if (multi_drvr) {
-    // Don't bother incrementally updating MultiDrvrNet.
-    for (Vertex *drvr_vertex : multi_drvr->drvrs())
-      multi_drvr_net_map_.erase(drvr_vertex);
-    delete multi_drvr;
-  }
+  // Invalidate the other drivers on multi-driver nets.
+  delayInvalid(vertex);
+  invalid_delays_.erase(vertex);
 }
 
 ////////////////////////////////////////////////////////////////
