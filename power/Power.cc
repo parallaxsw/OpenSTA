@@ -1723,12 +1723,12 @@ Power::findInputDuty(const Instance *inst,
 {
   if (func && func->hasPort(from_port))
     return evalDiffDuty(func, from_port, when, covered, inst);
-  if (when)
-    return whenDuty(when, inst);
 
-  // Without a Boolean sensitization function (e.g. CK -> Q), preserve the
-  // existing default probability on the fraction of states still uncovered.
+  // Without a Boolean sensitization function (e.g. CK -> Q), use a default
+  // probability on the fraction of states the group applies to.
   constexpr float default_duty = 0.5F;
+  if (when)
+    return default_duty * whenDuty(when, inst);
   if (!covered.empty()) {
     DdNode *bdd = uncoveredBdd(covered, inst);
     float duty = evalBddDuty(bdd, inst);
