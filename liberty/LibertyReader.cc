@@ -25,6 +25,7 @@
 #include "LibertyReader.hh"
 
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <memory>
@@ -2807,8 +2808,9 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
       if (invert_attr)
         getAttrBool(invert_attr, invert, exists);
 
-      IntSeq edges;
-      if (!readGeneratedClockEdges(cell, gen_clk_group, name, edges))
+      auto [edges, edges_valid] = readGeneratedClockEdges(cell, gen_clk_group,
+                                                                name);
+      if (!edges_valid)
         return;
       FloatSeq edge_shifts = readGeneratedClockShifts(gen_clk_group);
       cell->makeLibertyGenClk(name.c_str(),
@@ -2828,26 +2830,24 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
     warn(1344, gen_clk_group, "generated_clock missing name.");
 }
 
-bool
+std::pair<IntSeq, bool>
 LibertyReader::readGeneratedClockEdges(const LibertyCell *cell,
                                        const LibertyGroup *gen_clk_group,
-                                       const std::string &name,
-                                       // Return value.
-                                       IntSeq &edges)
+                                       const std::string &name)
 {
+  IntSeq edges;
   const LibertyComplexAttr *edges_attr = gen_clk_group->findComplexAttr("edges");
   if (edges_attr) {
     for (float value : readFloatSeq(edges_attr, 1.0F)) {
-      int edge = static_cast<int>(value);
-      if (edge != value) {
+      if (std::floor(value) != value) {
         warn(1316, gen_clk_group, "cell {} generated_clock {} edges must be integers.",
              cell->name(), name);
-        return false;
+        return {edges, false};
       }
-      edges.push_back(edge);
+      edges.push_back(value);
     }
   }
-  return true;
+  return {edges, true};
 }
 
 FloatSeq
