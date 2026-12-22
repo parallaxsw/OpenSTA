@@ -185,6 +185,7 @@ record_public_tests {
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
+  noise_delay_settings
   non_seq_timing
   package_require
   path_group_names
