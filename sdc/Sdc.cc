@@ -243,6 +243,7 @@ Sdc::clear()
   disabled_edges_.clear();
   disabled_cell_ports_.clear();
   disabled_inst_ports_.clear();
+  disabled_wire_edges_.clear();
 
   disabled_clk_gating_checks_inst_.clear();
   disabled_clk_gating_checks_pin_.clear();
