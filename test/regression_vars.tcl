@@ -185,6 +185,7 @@ record_public_tests {
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
+  noise_delay_settings
   non_seq_timing
   package_require
   path_group_names
@@ -200,10 +201,12 @@ record_public_tests {
   power_leakage_when_output
   power_net_activity
   power_slew_limit
+  power_test_cell_port
   prima3
   prima10
   prima_singular
   read_saif_null_instance
+  read_sdf_cond
   read_sdf_width
   read_spef_twice
   replace_cell_assigned_delay

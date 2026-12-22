@@ -28,6 +28,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "Bdd.hh"
 #include "Network.hh"
@@ -309,11 +310,14 @@ protected:
 			   const LibertyPort *cofactor_port,
 			   bool cofactor_positive);
   float findInputDuty(const Instance *inst,
-		      FuncExpr *func,
-		      const InternalPower *pwr);
+                      FuncExpr *func,
+                      LibertyPort *from_port,
+                      FuncExpr *when,
+                      const std::vector<FuncExpr *> &covered);
   float evalDiffDuty(FuncExpr *expr,
                      LibertyPort *from_port,
                      FuncExpr *when,
+                     const std::vector<FuncExpr *> &covered,
                      const Instance *inst);
   bool evalBddChangeDensity(DdNode *bdd,
                             const Instance *inst,
@@ -352,6 +356,9 @@ protected:
   // functions. The caller dereferences it and clears the BDD variable map.
   DdNode *whenBdd(FuncExpr *when,
                   const Instance *inst);
+  // Referenced BDD of the states not covered by any when condition.
+  DdNode *uncoveredBdd(const std::vector<FuncExpr *> &whens,
+                       const Instance *inst);
   size_t pinCount();
 
 private:

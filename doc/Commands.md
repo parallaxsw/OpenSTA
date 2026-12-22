@@ -88,6 +88,8 @@ The `all_registers` command returns a list of  register instances or register pi
 
 Annotate wire delays on victim nets that have coupling capacitances to aggressor nets that switch simultaneosly. Adjacent aggressor nets that switch in the opposite direction push the waveform down and increase the maximum delay on the wire. Nets that switch in the same direction decrease the minimum delay on the wire. Aggressor nets with min/max timing windows that do not overlap the victim timing window are not annotated.
 
+Each call replaces the annotations made by earlier calls.
+
 Noise delays can be reported in timing reports with the -noise field.
 
 Use the read_spef -keep_capacitive_coupling option to retain coupling capacitors for noise analysis.
@@ -2018,7 +2020,7 @@ Report the connections and capacitance of a net.
     [<a href="#opt-report_noise_delays-min_coupling_ratio">-min_coupling_ratio</a> coupling_ratio]
     [<a href="#opt-report_noise_delays-digits">-digits</a> digits]</code></pre>
 
-Report noise delays on nets. Use -net to report noise delays on a net. Use -max_coiunt to see the top max_count noise delays in the design.
+Report noise delays on nets. Use -net to report noise delays on a net. Use -max_count to see the top max_count noise delays in the design. Annotations made by annotate_noise_delays are removed if -net is used or if they do not cover the scene, -min/-max and coupling ratios of the report.
 
 ### Options
 
