@@ -1,0 +1,8 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 1ps)
+  (CELL (CELLTYPE "EDFF") (INSTANCE u)
+    (DELAY (ABSOLUTE
+      (COND DE==1'b1 (IOPATH (posedge CLK) Q (30:30:30) (32:32:32)))))
+    (TIMINGCHECK
+      (SETUP (COND DE==1'b1 (posedge D)) (COND DE==1'b1 (posedge CLK)) (25:25:25)))))

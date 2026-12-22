@@ -104,9 +104,17 @@ Genclks::~Genclks()
 void
 Genclks::clear()
 {
+  debugPrint(debug_, "genclk", 1, "clear generated clk insertions");
   found_insertion_delays_ = false;
   deleteContents(genclk_info_map_);
   clearSrcPaths();
+  insertion_delay_fanins_.clear();
+}
+
+bool
+Genclks::isInsertionDelayFanin(const Vertex *vertex) const
+{
+  return insertion_delay_fanins_.contains(vertex);
 }
 
 VertexSet *
@@ -422,6 +430,8 @@ Genclks::makeGenclkInfo(Clock *gclk)
   FilterPath *src_filter = makeSrcFilter(gclk, mode_->sdc());
   GenclkInfo *genclk_info = new GenclkInfo(gclk, src_filter, graph_);
   findFanin(gclk, genclk_info->fanins());
+  const VertexSet &fanins = genclk_info->fanins();
+  insertion_delay_fanins_.insert(fanins.begin(), fanins.end());
   genclk_info_map_[gclk] = genclk_info;
   return genclk_info;
 }

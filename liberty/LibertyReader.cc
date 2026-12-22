@@ -2049,17 +2049,20 @@ LibertyReader::readTimingWhen(const LibertyCell *cell,
 
   const LibertySimpleAttr *cond_attr = timing_group->findSimpleAttr("sdf_cond");
   if (cond_attr) {
-    const std::string &cond = cond_attr->stringValue();
+    std::string cond = cond_attr->stringValue();
+    trimRight(cond);
     timing_attrs.setSdfCond(cond);
   }
   cond_attr = timing_group->findSimpleAttr("sdf_cond_start");
   if (cond_attr) {
-    const std::string &cond = cond_attr->stringValue();
+    std::string cond = cond_attr->stringValue();
+    trimRight(cond);
     timing_attrs.setSdfCondStart(cond);
   }
   cond_attr = timing_group->findSimpleAttr("sdf_cond_end");
   if (cond_attr) {
-    const std::string &cond = cond_attr->stringValue();
+    std::string cond = cond_attr->stringValue();
+    trimRight(cond);
     timing_attrs.setSdfCondEnd(cond);
   }
 }
