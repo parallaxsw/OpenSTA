@@ -199,9 +199,9 @@ record_public_tests {
   power_pin_delete
   power_clock_gate_test_enable
   power_delay_change
+  power_highest_instances
   power_leakage_when_output
   power_slew_limit
-  power_highest_instances
   power_test_cell_port
   prima3
   prima10
