@@ -4195,9 +4195,6 @@ proc parse_from_arg { keys_var arg_error_var } {
   } else {
     return "NULL"
   }
-  if { [object_list_type $keys($key)] == "Pin" } {
-    return [make_exception_from $keys($key) {} {} $rf]
-  }
   parse_clk_inst_port_pin_arg $keys($key) from_clks from_insts from_pins
   if {$from_pins == {} && $from_insts == {} && $from_clks == {}} {
     upvar 1 $arg_error_var arg_error
@@ -4279,9 +4276,6 @@ proc parse_to_arg1 { keys_var end_rf arg_error_var } {
     } else {
       return "NULL"
     }
-  }
-  if { [object_list_type $keys($key)] == "Pin" } {
-    return [make_exception_to $keys($key) {} {} $to_rf $end_rf]
   }
   parse_clk_inst_port_pin_arg $keys($key) to_clks to_insts to_pins
   if {$to_pins == {} && $to_insts == {} && $to_clks == {}} {

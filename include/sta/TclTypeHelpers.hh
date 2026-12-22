@@ -24,6 +24,8 @@
 
 #include <tcl.h>
 
+#include <string_view>
+
 #include "ArcDelayCalc.hh"
 #include "StringUtil.hh"
 
@@ -55,6 +57,25 @@ objectListNext(const char *list,
                // Return values.
                bool &type_match,
                const char *&next);
+
+// Swig object names are _hexaddress_p_type.
+bool
+isTclObject(std::string_view name);
+
+// Assumes isTclObject is true.
+const char *
+tclObjectType(const char *name);
+
+// Tcl command to parse multiple object type args.
+//  get_object_args objects clks_var libcells_var libports_var cells_var
+//    insts_var ports_var pins_var nets_var edges_var timing_arc_sets_var
+// Objects are appended to the variables in the calling proc.
+// An empty variable name means the object type is not supported.
+int
+getObjectArgsCmd(ClientData client_data,
+                 Tcl_Interp *interp,
+                 int objc,
+                 Tcl_Obj *const objv[]);
 
 Tcl_Obj *
 tclArcDcalcArg(ArcDcalcArg &gate,

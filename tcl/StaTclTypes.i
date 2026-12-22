@@ -284,6 +284,9 @@ using namespace sta;
 
 %}
 
+%native(get_object_args)
+int getObjectArgsCmd(ClientData, Tcl_Interp *, int, Tcl_Obj *const []);
+
 ////////////////////////////////////////////////////////////////
 //
 // SWIG type definitions.
