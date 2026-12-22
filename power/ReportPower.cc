@@ -25,6 +25,7 @@
 #include "ReportPower.hh"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "Format.hh"
@@ -224,6 +225,82 @@ ReportPower::reportTitleDashes4(int field_width)
   int count = (field_width + 1) * 4;
   std::string dashes(count, '-');
   report_->reportLine(dashes);
+}
+
+void
+ReportPower::reportNetActivity(NetActivityGroup group,
+                               const NetActivitySummary &total,
+                               const NetActivitySummary &sequential,
+                               const NetActivitySummary &combinational,
+                               const NetActivitySummary &clock,
+                               const NetActivitySummary &macro,
+                               const NetActivitySummary &pad,
+                               const NetActivitySummary &primary_input,
+                               int digits)
+{
+  constexpr int group_width = 16;
+  constexpr int net_width = 10;
+  int field_width = std::max(digits + 6, 15);
+
+  report_->report("{:<{}} {:>{}} {:>{}} {:>{}}",
+                  "Group", group_width,
+                  "Nets", net_width,
+                  "Total Toggles", field_width,
+                  "Toggles/Net", field_width);
+  report_->report("{:<{}} {:>{}} {:>{}} {:>{}}",
+                  "", group_width,
+                  "", net_width,
+                  "per Net", field_width,
+                  "per Period", field_width);
+  int dash_count = group_width + 1 + net_width + (field_width + 1) * 2;
+  std::string dashes(dash_count, '-');
+  report_->reportLine(dashes);
+
+  struct GroupEntry
+  {
+    NetActivityGroup group;
+    std::string_view name;
+    const NetActivitySummary *summary;
+  };
+  const std::array<GroupEntry, 6> entries = {{
+      {NetActivityGroup::sequential, "Sequential", &sequential},
+      {NetActivityGroup::combinational, "Combinational", &combinational},
+      {NetActivityGroup::clock, "Clock", &clock},
+      {NetActivityGroup::macro, "Macro", &macro},
+      {NetActivityGroup::pad, "Pad", &pad},
+      {NetActivityGroup::primary_input, "Primary Input", &primary_input},
+  }};
+
+  if (group == NetActivityGroup::all) {
+    for (const GroupEntry &entry : entries)
+      reportNetActivityRow(entry.name, *entry.summary, net_width, field_width,
+                           digits);
+    report_->reportLine(dashes);
+    reportNetActivityRow("Total", total, net_width, field_width, digits);
+  }
+  else {
+    for (const GroupEntry &entry : entries) {
+      if (entry.group == group)
+        reportNetActivityRow(entry.name, *entry.summary, net_width, field_width,
+                             digits);
+    }
+  }
+}
+
+void
+ReportPower::reportNetActivityRow(std::string_view type,
+                                  const NetActivitySummary &summary,
+                                  int net_width,
+                                  int field_width,
+                                  int digits)
+{
+  std::string line = sta::format("{:<16} {:>{}}", std::string(type),
+                                 summary.netCount(), net_width);
+  line += powerCol(static_cast<float>(summary.togglesPerNet()), field_width,
+                   digits);
+  line += powerCol(static_cast<float>(summary.togglesPerNetPerPeriod()),
+                   field_width, digits);
+  report_->reportLine(line);
 }
 
 }  // namespace sta

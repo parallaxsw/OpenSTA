@@ -330,21 +330,45 @@ proc read_saif { args } {
 
 ################################################################
 
-define_cmd_args "report_activity_annotation" { [-report_unannotated] \
-                                                 [-report_annotated] } \
-  -help {Report a summary of pins that are annotated by `read_vcd`, `read_saif` or `set_power_activity`. Sequential internal pins and hierarchical pins are ignored.} \
+# OpenROAD fork: Extend activity annotation reports with net activity summaries.
+define_cmd_args "report_activity_annotation" \
+  { [-report_unannotated] [-report_annotated] [-average_activity] \
+      [-group group] } \
+  -help {Report annotated pins, unannotated pins, or average net activity.} \
   -arg_help {
     -report_unannotated {Report unannotated pins.}
     -report_annotated {Report annotated pins.}
+    -average_activity {Report average net activity by driver group.}
+    -group {Net driver group; requires -average_activity. Valid groups are
+      sequential, combinational, clock, macro, pad, and primary_input.}
   }
 
 proc_redirect report_activity_annotation {
+  global sta_report_default_digits
+
   parse_key_args "report_activity_annotation" args \
-    keys {} flags {-report_unannotated -report_annotated}
+    keys {-group} flags {-report_unannotated -report_annotated \
+                         -average_activity}
   check_argc_eq0 "report_activity_annotation" $args
+
+  set average_activity [info exists flags(-average_activity)]
+  if { [info exists keys(-group)] && !$average_activity } {
+    sta_error 313 "-group requires -average_activity."
+  }
+  set group "all"
+  if { [info exists keys(-group)] } {
+    set group [string tolower $keys(-group)]
+    set valid_groups {sequential combinational clock macro pad primary_input}
+    if { [lsearch -exact $valid_groups $group] == -1 } {
+      sta_error 312 "unknown net activity group '$keys(-group)'."
+    }
+  }
+
   set report_unannotated [info exists flags(-report_unannotated)]
   set report_annotated [info exists flags(-report_annotated)];
-  report_activity_annotation_cmd $report_unannotated $report_annotated
+  set scene [cmd_scene]
+  report_activity_annotation_cmd $report_unannotated $report_annotated \
+    $average_activity $group $scene $sta_report_default_digits
 }
 
 ################################################################

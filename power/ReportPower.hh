@@ -27,7 +27,7 @@
 #include <string_view>
 
 #include "NetworkClass.hh"
-#include "PowerClass.hh"
+#include "Power.hh"
 #include "StaState.hh"
 
 namespace sta {
@@ -45,6 +45,15 @@ public:
                     int digits);
   void reportInsts(const InstPowers &inst_pwrs,
                    int digits);
+  void reportNetActivity(NetActivityGroup group,
+                         const NetActivitySummary &total,
+                         const NetActivitySummary &sequential,
+                         const NetActivitySummary &combinational,
+                         const NetActivitySummary &clock,
+                         const NetActivitySummary &macro,
+                         const NetActivitySummary &pad,
+                         const NetActivitySummary &primary_input,
+                         int digits);
 
 private:
   std::string powerCol(float pwr,
@@ -88,6 +97,11 @@ private:
                   const PowerResult &power,
                   int field_width,
                   int digits);
+  void reportNetActivityRow(std::string_view type,
+                            const NetActivitySummary &summary,
+                            int net_width,
+                            int field_width,
+                            int digits);
 };
 
 } // namespace sta

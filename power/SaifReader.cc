@@ -75,6 +75,8 @@ SaifReader::read()
     SaifParse parser(&scanner, this);
     // yyparse returns 0 on success.
     bool success = (parser.parse() == 0);
+    if (success && duration_ > 0)
+      power_->setSimDuration(static_cast<double>(duration_) * timescale_);
     report_->report("Annotated {} pin activities.", annotated_pins_.size());
     return success;
   }
@@ -189,7 +191,8 @@ SaifReader::setNetDurations(std::string &&net_name,
           debugPrint(debug_, "read_saif", 2,
                      "{} duty {:.0f} / {} = {:.2f} tc {:.0f} density {:.2f}",
                      sdc_network_->pathName(pin), t1, duration_, duty, tc, density);
-          power_->setUserActivity(pin, density, duty, PwrActivityOrigin::saif);
+          power_->setUserActivityWithToggleCount(pin, density, duty,
+                                                 PwrActivityOrigin::saif, tc);
           annotated_pins_.insert(pin);
         }
       }

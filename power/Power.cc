@@ -67,6 +67,7 @@
 #include "SdcClass.hh"
 #include "Search.hh"
 #include "SearchClass.hh"
+#include "Sta.hh"
 #include "Sequential.hh"
 #include "Stats.hh"
 #include "TimingArc.hh"
@@ -119,6 +120,8 @@ Power::clear()
   global_activity_.init();
   input_activity_.init();
   user_activity_map_.clear();
+  user_toggle_count_map_.clear();
+  sim_duration_ = 0.0;
   clearNonSdc();
 }
 
@@ -187,6 +190,7 @@ Power::setInputPortActivity(const Port *input_port,
   const Pin *pin = network_->findPin(top_inst, input_port);
   if (pin) {
     user_activity_map_[pin] = {density, duty, PwrActivityOrigin::user};
+    user_toggle_count_map_.erase(pin);
     activitiesInvalid();
   }
 }
@@ -198,6 +202,7 @@ Power::unsetInputPortActivity(const Port *input_port)
   const Pin *pin = network_->findPin(top_inst, input_port);
   if (pin) {
     user_activity_map_.erase(pin);
+    user_toggle_count_map_.erase(pin);
     activitiesInvalid();
   }
 }
@@ -209,6 +214,20 @@ Power::setUserActivity(const Pin *pin,
                        PwrActivityOrigin origin)
 {
   user_activity_map_[pin] = {density, duty, origin};
+  user_toggle_count_map_.erase(pin);
+  activitiesInvalid();
+}
+
+// OpenROAD fork: retain exact toggle counts for annotated activity pins.
+void
+Power::setUserActivityWithToggleCount(const Pin *pin,
+                                      float density,
+                                      float duty,
+                                      PwrActivityOrigin origin,
+                                      double toggle_count)
+{
+  user_activity_map_[pin] = {density, duty, origin};
+  user_toggle_count_map_[pin] = toggle_count;
   activitiesInvalid();
 }
 
@@ -216,6 +235,7 @@ void
 Power::unsetUserActivity(const Pin *pin)
 {
   user_activity_map_.erase(pin);
+  user_toggle_count_map_.erase(pin);
   activitiesInvalid();
 }
 
@@ -347,6 +367,12 @@ Power::reportDesignJson(const Scene *scene,
   reportPowerRowJson("Pad", pad, digits, ",");
   reportPowerRowJson("Total", total, digits, "");
   report_->report("}}");
+}
+
+void
+Power::setSimDuration(double duration)
+{
+  sim_duration_ = duration;
 }
 
 void
@@ -486,6 +512,134 @@ Power::inClockNetwork(const Instance *inst,
   }
   delete pin_iter;
   return true;
+}
+
+// OpenROAD fork: aggregate net activity by driver group.
+void
+Power::netActivity(const Scene *scene,
+                   NetActivitySummary &total,
+                   NetActivitySummary &sequential,
+                   NetActivitySummary &combinational,
+                   NetActivitySummary &clock,
+                   NetActivitySummary &macro,
+                   NetActivitySummary &pad,
+                   NetActivitySummary &primary_input)
+{
+  total.clear();
+  sequential.clear();
+  combinational.clear();
+  clock.clear();
+  macro.clear();
+  pad.clear();
+  primary_input.clear();
+
+  ensureActivities(scene);
+  ClkNetwork *clk_network = scene_->mode()->clkNetwork();
+  NetSet visited_nets(network_);
+  collectNetActivity(network_->topInstance(), clk_network, visited_nets,
+                     sequential, combinational, clock, macro, pad,
+                     primary_input);
+  total.incr(sequential);
+  total.incr(combinational);
+  total.incr(clock);
+  total.incr(macro);
+  total.incr(pad);
+  total.incr(primary_input);
+}
+
+void
+Power::collectNetActivity(const Instance *inst,
+                          const ClkNetwork *clk_network,
+                          NetSet &visited_nets,
+                          NetActivitySummary &sequential,
+                          NetActivitySummary &combinational,
+                          NetActivitySummary &clock,
+                          NetActivitySummary &macro,
+                          NetActivitySummary &pad,
+                          NetActivitySummary &primary_input)
+{
+  InstanceNetIterator *net_iter = network_->netIterator(inst);
+  while (net_iter->hasNext()) {
+    Net *net = net_iter->next();
+    if (!network_->isPower(net) && !network_->isGround(net)) {
+      const Net *canon_net = network_->highestConnectedNet(net);
+      if (visited_nets.insert(canon_net).second)
+        collectNet(canon_net, clk_network, sequential, combinational, clock,
+                   macro, pad, primary_input);
+    }
+  }
+  delete net_iter;
+
+  InstanceChildIterator *child_iter = network_->childIterator(inst);
+  while (child_iter->hasNext()) {
+    Instance *child = child_iter->next();
+    if (network_->isHierarchical(child))
+      collectNetActivity(child, clk_network, visited_nets, sequential,
+                         combinational, clock, macro, pad, primary_input);
+  }
+  delete child_iter;
+}
+
+void
+Power::collectNet(const Net *net,
+                  const ClkNetwork *clk_network,
+                  NetActivitySummary &sequential,
+                  NetActivitySummary &combinational,
+                  NetActivitySummary &clock,
+                  NetActivitySummary &macro,
+                  NetActivitySummary &pad,
+                  NetActivitySummary &primary_input)
+{
+  PinSet *drivers = network_->drivers(net);
+  if (drivers && !drivers->empty()) {
+    // Prefer an internal cell driver over a top-level inout port.
+    const Pin *drvr_pin = nullptr;
+    for (const Pin *pin : *drivers) {
+      if (drvr_pin == nullptr
+          || (network_->isTopLevelPort(drvr_pin)
+              && !network_->isTopLevelPort(pin)))
+        drvr_pin = pin;
+    }
+
+    PwrActivity activity = findActivity(drvr_pin);
+    double density = static_cast<double>(activity.density());
+    auto toggle_iter = user_toggle_count_map_.find(drvr_pin);
+    double toggles = toggle_iter != user_toggle_count_map_.end()
+      ? toggle_iter->second
+      : (sim_duration_ > 0.0 ? density * sim_duration_ : 0.0);
+    float period = launchClkPeriod(drvr_pin);
+    double toggles_per_period = period > 0.0 ? density * period : 0.0;
+
+    std::array<NetActivitySummary *, 6> summaries = {
+        &sequential, &combinational, &clock, &macro, &pad, &primary_input};
+    size_t idx = static_cast<size_t>(classifyNet(drvr_pin, clk_network));
+    if (idx < summaries.size())
+      summaries[idx]->incrNet(toggles, toggles_per_period);
+  }
+}
+
+NetActivityGroup
+Power::classifyNet(const Pin *drvr_pin,
+                   const ClkNetwork *clk_network)
+{
+  if (clk_network->isClock(drvr_pin))
+    return NetActivityGroup::clock;
+  if (network_->isTopLevelPort(drvr_pin))
+    return NetActivityGroup::primary_input;
+
+  const Instance *inst = network_->instance(drvr_pin);
+  LibertyCell *cell = network_->libertyCell(inst);
+  if (cell) {
+    if (cell->isMacro() || cell->isMemory() || cell->interfaceTiming())
+      return NetActivityGroup::macro;
+    if (cell->isPad())
+      return NetActivityGroup::pad;
+    if (inClockNetwork(inst, clk_network))
+      return NetActivityGroup::clock;
+    if (cell->isSequential())
+      return NetActivityGroup::sequential;
+  }
+  return NetActivityGroup::combinational;
 }
 
 PowerResult
@@ -2143,7 +2297,11 @@ Power::findClk(const Pin *to_pin)
 
 void
 Power::reportActivityAnnotation(bool report_unannotated,
-                                bool report_annotated)
+                                bool report_annotated,
+                                bool average_activity,
+                                NetActivityGroup group,
+                                const Scene *scene,
+                                int digits)
 {
   size_t vcd_count = 0;
   size_t saif_count = 0;
@@ -2164,15 +2322,17 @@ Power::reportActivityAnnotation(bool report_unannotated,
         break;
     }
   }
-  if (vcd_count > 0)
-    report_->report("vcd         {:>5}", vcd_count);
-  if (saif_count > 0)
-    report_->report("saif        {:>5}", saif_count);
-  if (input_count > 0)
-    report_->report("input       {:>5}", input_count);
   size_t pin_count = pinCount();
   size_t unannotated_count = pin_count - vcd_count - saif_count - input_count;
-  report_->report("unannotated {:>5}", unannotated_count);
+  if (!average_activity || report_unannotated || report_annotated) {
+    if (vcd_count > 0)
+      report_->report("vcd         {:>5}", vcd_count);
+    if (saif_count > 0)
+      report_->report("saif        {:>5}", saif_count);
+    if (input_count > 0)
+      report_->report("input       {:>5}", input_count);
+    report_->report("unannotated {:>5}", unannotated_count);
+  }
 
   if (report_annotated) {
     PinSeq annotated_pins;
@@ -2206,6 +2366,17 @@ Power::reportActivityAnnotation(bool report_unannotated,
     for (const Pin *pin : unannotated_pins) {
       report_->report(" {}", sdc_network_->pathName(pin));
     }
+  }
+  // OpenROAD fork: add per-net activity summaries when requested.
+  if (average_activity) {
+    Sta::sta()->powerPreamble(scene);
+    NetActivitySummary total, sequential, combinational, clock, macro, pad,
+        primary_input;
+    netActivity(scene, total, sequential, combinational, clock, macro, pad,
+                primary_input);
+    ReportPower report_power(this);
+    report_power.reportNetActivity(group, total, sequential, combinational,
+                                   clock, macro, pad, primary_input, digits);
   }
 }
 
@@ -2365,6 +2536,47 @@ const std::string &
 PwrActivity::originName() const
 {
   return pwr_activity_origin_map.find(origin_);
+}
+
+////////////////////////////////////////////////////////////////
+
+void
+NetActivitySummary::clear()
+{
+  net_count_ = 0;
+  total_toggles_ = 0.0;
+  total_toggles_per_period_ = 0.0;
+}
+
+double
+NetActivitySummary::togglesPerNet() const
+{
+  return net_count_ > 0 ? total_toggles_ / static_cast<double>(net_count_) : 0.0;
+}
+
+double
+NetActivitySummary::togglesPerNetPerPeriod() const
+{
+  return net_count_ > 0
+    ? total_toggles_per_period_ / static_cast<double>(net_count_)
+    : 0.0;
+}
+
+void
+NetActivitySummary::incrNet(double toggles,
+                            double toggles_per_period)
+{
+  net_count_++;
+  total_toggles_ += toggles;
+  total_toggles_per_period_ += toggles_per_period;
+}
+
+void
+NetActivitySummary::incr(const NetActivitySummary &other)
+{
+  net_count_ += other.net_count_;
+  total_toggles_ += other.total_toggles_;
+  total_toggles_per_period_ += other.total_toggles_per_period_;
 }
 
 }  // namespace sta

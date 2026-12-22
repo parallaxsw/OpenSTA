@@ -542,6 +542,8 @@ ReadVcdActivities::setActivities()
   VcdTime time_max = vcd_reader_.timeMax();
   VcdTime time_delta = time_max - time_min;
   double time_scale = vcd_reader_.timeScale();
+  if (time_delta > 0)
+    power_->setSimDuration(static_cast<double>(time_delta) * time_scale);
   for (auto &[id, vcd_counts] : vcd_reader_.countMap()) {
     for (const VcdCount &vcd_count : vcd_counts) {
       double transition_count = vcd_count.transitionCount();
@@ -556,7 +558,9 @@ ReadVcdActivities::setActivities()
         }
       }
       for (const Pin *pin : vcd_count.pins()) {
-        power_->setUserActivity(pin, density, duty, PwrActivityOrigin::vcd);
+        power_->setUserActivityWithToggleCount(pin, density, duty,
+                                               PwrActivityOrigin::vcd,
+                                               transition_count);
         if (sdc_->isLeafPinClock(pin))
           checkClkPeriod(pin, transition_count);
         annotated_pins_.insert(pin);

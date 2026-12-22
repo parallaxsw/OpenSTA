@@ -1805,6 +1805,9 @@ protected:
 
   // Singleton sta used by tcl command interpreter.
   inline static Sta *sta_{nullptr};
+
+  // OpenROAD fork: Power uses the existing preamble for average activity.
+  friend class Power;
 };
 
 } // namespace sta

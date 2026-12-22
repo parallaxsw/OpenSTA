@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -44,6 +45,35 @@ namespace sta {
 class Sta;
 class Scene;
 class PropActivityVisitor;
+
+// OpenROAD fork: activity groups and summaries for average activity reports.
+enum class NetActivityGroup
+{
+  sequential,
+  combinational,
+  clock,
+  macro,
+  pad,
+  primary_input,
+  all
+};
+
+class NetActivitySummary
+{
+public:
+  void clear();
+  size_t netCount() const { return net_count_; }
+  double togglesPerNet() const;
+  double togglesPerNetPerPeriod() const;
+  void incrNet(double toggles,
+               double toggles_per_period);
+  void incr(const NetActivitySummary &other);
+
+private:
+  size_t net_count_{0};
+  double total_toggles_{0.0};
+  double total_toggles_per_period_{0.0};
+};
 class BfsFwdIterator;
 class Vertex;
 class ClkNetwork;
@@ -112,6 +142,8 @@ public:
 	     PowerResult &pad);
   PowerResult power(const Instance *inst,
                     const Scene *scene);
+  // Set simulation window duration in seconds from VCD/SAIF activity.
+  void setSimDuration(double duration);
 
   void setGlobalActivity(float density,
 			 float duty);
@@ -129,17 +161,35 @@ public:
 		       float density,
 		       float duty,
 		       PwrActivityOrigin origin);
+  void setUserActivityWithToggleCount(const Pin *pin,
+                                      float density,
+                                      float duty,
+                                      PwrActivityOrigin origin,
+                                      double toggle_count);
   void unsetUserActivity(const Pin *pin);
   bool hasUserActivity(const Pin *pin);
   PwrActivity &userActivity(const Pin *pin);
   void reportActivityAnnotation(bool report_unannotated,
-                                bool report_annotated);
+                                bool report_annotated,
+                                bool average_activity,
+                                NetActivityGroup group,
+                                const Scene *scene,
+                                int digits);
   float clockMinPeriod(const Sdc *sdc);
   float clockMinPeriod();
   void powerInvalid();
 
 protected:
   PwrActivity &activity(const Pin *pin);
+  // Aggregate net count and toggle statistics per net driver group.
+  void netActivity(const Scene *scene,
+                   NetActivitySummary &total,
+                   NetActivitySummary &sequential,
+                   NetActivitySummary &combinational,
+                   NetActivitySummary &clock,
+                   NetActivitySummary &macro,
+                   NetActivitySummary &pad,
+                   NetActivitySummary &primary_input);
   bool inClockNetwork(const Instance *inst,
                       const ClkNetwork *clk_network);
   void powerInside(const Instance *hinst,
@@ -164,6 +214,25 @@ protected:
   void reportPowerInstJson(const Instance *inst,
                            const PowerResult &power,
                            int digits);
+  void collectNetActivity(const Instance *inst,
+                          const ClkNetwork *clk_network,
+                          NetSet &visited_nets,
+                          NetActivitySummary &sequential,
+                          NetActivitySummary &combinational,
+                          NetActivitySummary &clock,
+                          NetActivitySummary &macro,
+                          NetActivitySummary &pad,
+                          NetActivitySummary &primary_input);
+  void collectNet(const Net *net,
+                  const ClkNetwork *clk_network,
+                  NetActivitySummary &sequential,
+                  NetActivitySummary &combinational,
+                  NetActivitySummary &clock,
+                  NetActivitySummary &macro,
+                  NetActivitySummary &pad,
+                  NetActivitySummary &primary_input);
+  NetActivityGroup classifyNet(const Pin *drvr_pin,
+                               const ClkNetwork *clk_network);
 
   void ensureInstPowers();
   void findInstPowers();
@@ -301,6 +370,8 @@ private:
   PwrActivity input_activity_;
   // set_pin_activity -input_ports -pins
   PwrActivityMap user_activity_map_;
+  // OpenROAD fork: exact transition counts for annotated VCD/SAIF pins.
+  std::unordered_map<const Pin*, double> user_toggle_count_map_;
   // Propagated activities.
   PwrActivityMap activity_map_;
   PwrSeqActivityMap seq_activity_map_{100,
@@ -314,6 +385,7 @@ private:
 
   static constexpr int max_activity_passes_ = 50;
   std::unordered_map<const Pin*, float> launch_period_cache_;
+  double sim_duration_{0.0};
   bool convergence_warned_{false};
   bool slew_limit_warned_{false};
 

@@ -1,0 +1,60 @@
+unannotated    17
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Sequential                1        0.00e+00        2.00e-01
+Combinational             1        0.00e+00        2.00e-01
+Clock                     2        0.00e+00        2.00e+00
+Macro                     1        0.00e+00        2.00e-01
+Pad                       1        0.00e+00        2.00e-01
+Primary Input             2        0.00e+00        2.00e-01
+-----------------------------------------------------------
+Total                     8        0.00e+00        6.50e-01
+Annotated 3 pin activities.
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Primary Input             2        6.00e-01        6.00e-01
+Annotated 17 pin activities.
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Sequential                1        6.00e+00        6.00e-01
+Combinational             1        4.00e+00        4.00e-01
+Clock                     2        2.00e+01        2.00e+00
+Macro                     1        2.00e+00        2.00e-01
+Pad                       1        4.00e+00        4.00e-01
+Primary Input             2        3.00e+00        3.00e-01
+-----------------------------------------------------------
+Total                     8        7.75e+00        7.75e-01
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Sequential                1        6.00e+00        6.00e-01
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Combinational             1        4.00e+00        4.00e-01
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Clock                     2        2.00e+01        2.00e+00
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Macro                     1        2.00e+00        2.00e-01
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Pad                       1        4.00e+00        4.00e-01
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Primary Input             2        3.00e+00        3.00e-01
+Annotated 3 pin activities.
+Group                  Nets   Total Toggles     Toggles/Net
+                                    per Net      per Period
+-----------------------------------------------------------
+Sequential                1        6.00e+00        6.00e-01
+Error 313: power_net_activity.tcl line 32, -group requires -average_activity.
+Error 312: power_net_activity.tcl line 37, unknown net activity group 'bogus'.
