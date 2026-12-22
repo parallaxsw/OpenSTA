@@ -1,0 +1,7 @@
+Clock clk
+   0.02 source latency r1/CK ^
+  -0.05 target latency r2/CK ^
+   0.00 CRPR
+--------------
+  -0.03 setup skew
+

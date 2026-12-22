@@ -142,6 +142,9 @@ record_example_tests {
 
 record_public_tests {
   bidirect_pad_fanout
+  clk_skew_update1
+  clk_skew_update2
+  clk_skew_update3
   clock_delete_inst
   dcalc_cond_disabled_slew
   dcalc_incr_annotated_load_slew

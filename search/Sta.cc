@@ -2897,6 +2897,9 @@ Sta::searchPreamble()
   // Delete results from last findPathEnds because they point to filtered arrivals.
   search_->deletePathGroups();
   search_->deleteFilteredArrivals();
+  // Clock skews point to arrival paths that are about to be updated.
+  if (!search_->arrivalsValid())
+    clk_skews_->clear();
 }
 
 void
@@ -2983,9 +2986,9 @@ Sta::reportPathVerbose(const Path *path)
 void
 Sta::updateTiming(bool full)
 {
-  searchPreamble();
   if (full)
     search_->arrivalsInvalid();
+  searchPreamble();
   search_->findAllArrivals();
 }
 
