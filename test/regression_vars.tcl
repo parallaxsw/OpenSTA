@@ -166,6 +166,7 @@ record_public_tests {
   get_is_memory
   get_lib_pins_of_objects
   get_noargs
+  get_ports_bus_subscript
   get_property_arrival_first
   get_property_is_clock
   get_scenes

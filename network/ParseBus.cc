@@ -24,6 +24,8 @@
 
 #include "ParseBus.hh"
 
+#include <cstdlib>
+#include <limits>
 #include <string>
 #include <string_view>
 
@@ -48,6 +50,27 @@ isBusName(std::string_view name,
   }
   else
     return false;
+}
+
+// Parse the integer at the beginning of str that is followed by terminator.
+static bool
+parseSubscript(std::string_view str,
+               char terminator,
+               // Return value.
+               int &subscript)
+{
+  const std::string subscript_str(str);
+  const char *begin = subscript_str.c_str();
+  char *end;
+  const long value = std::strtol(begin, &end, 10);
+  if (end == begin
+      || value < std::numeric_limits<int>::min()
+      || value > std::numeric_limits<int>::max())
+    return false;
+  while (*end == ' ')
+    end++;
+  subscript = value;
+  return *end == terminator;
 }
 
 void
@@ -87,10 +110,10 @@ parseBusName(std::string_view name,
       char brkt_left_ch = brkts_left[brkt_index];
       size_t left = name.rfind(brkt_left_ch);
       if (left != std::string_view::npos) {
-        is_bus = true;
-        bus_name.append(name.substr(0, left));
         // Simple bus subscript.
-        index = std::stoi(std::string(name.substr(left + 1)));
+        is_bus = parseSubscript(name.substr(left + 1), last_ch, index);
+        if (is_bus)
+          bus_name.append(name.substr(0, left));
       }
     }
   }
@@ -141,21 +164,23 @@ parseBusName(std::string_view name,
       char brkt_left_ch = brkts_left[brkt_index];
       size_t left = name.rfind(brkt_left_ch);
       if (left != std::string_view::npos) {
-        is_bus = true;
-        bus_name.append(name.substr(0, left));
         // Check for bus range.
         size_t range = name.find(':', left);
         if (range != std::string_view::npos) {
-          is_range = true;
-          from = std::stoi(std::string(name.substr(left + 1)));
-          to = std::stoi(std::string(name.substr(range + 1)));
+          is_range = parseSubscript(name.substr(left + 1), ':', from)
+            && parseSubscript(name.substr(range + 1), last_ch, to);
+          is_bus = is_range;
+        }
+        else if (name[left + 1] == '*') {
+          subscript_wild = true;
+          is_bus = true;
         }
         else {
-          if (left + 1 < len && name[left + 1] == '*')
-            subscript_wild = true;
-          else
-            from = to = std::stoi(std::string(name.substr(left + 1)));
+          is_bus = parseSubscript(name.substr(left + 1), last_ch, from);
+          to = from;
         }
+        if (is_bus)
+          bus_name.append(name.substr(0, left));
       }
     }
   }
