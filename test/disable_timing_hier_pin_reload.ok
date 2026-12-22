@@ -1,0 +1,28 @@
+No paths found.
+Startpoint: a (input port clocked by clk)
+Endpoint: z1 (output port clocked by clk)
+Path Group: clk
+Path Type: max
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock network delay (ideal)
+ 100.00  100.00 v input external delay
+   0.00  100.00 v a (in)
+  13.76  113.76 v sub1/u1/Y (BUFx2_ASAP7_75t_R)
+   0.00  113.76 v z1 (out)
+         113.76   data arrival time
+
+1000.00 1000.00   clock clk (rise edge)
+   0.00 1000.00   clock network delay (ideal)
+   0.00 1000.00   clock reconvergence pessimism
+-200.00  800.00   output external delay
+         800.00   data required time
+---------------------------------------------------------
+         800.00   data required time
+        -113.76   data arrival time
+---------------------------------------------------------
+         686.24   slack (MET)
+
+

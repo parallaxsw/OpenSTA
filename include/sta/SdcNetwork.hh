@@ -41,6 +41,7 @@ public:
   bool linkNetwork(std::string_view top_cell_name,
                    bool make_black_boxes,
                    Report *report) override;
+  bool isLinked() const override;
 
   std::string name(const Library *library) const override;
   ObjectId id(const Library *library) const override;
