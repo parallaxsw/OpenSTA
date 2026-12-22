@@ -341,7 +341,7 @@ getObjectArgsCmd(ClientData,
                  int objc,
                  Tcl_Obj *const objv[])
 {
-  if (objc != 2 + object_arg_types.size()) {
+  if (static_cast<size_t>(objc) != object_arg_types.size() + 2) {
     Tcl_WrongNumArgs(interp, 1, objv,
                      "objects clks_var libcells_var libports_var cells_var"
                      " insts_var ports_var pins_var nets_var edges_var"
