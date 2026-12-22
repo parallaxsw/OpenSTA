@@ -1,8 +1,0 @@
-Warning 1130: liberty_leakage_bad_when.lib line 22, when references unknown port IQ.
-Warning 1130: liberty_leakage_bad_when.lib line 46, when references unknown port IQ.
-Warning 1130: liberty_leakage_bad_when.lib line 50, when references unknown port IQ.
-   Internal  Switching    Leakage      Total
-      Power      Power      Power      Power (Watts)
---------------------------------------------
-   0.00e+00   0.00e+00   7.00e-09   7.00e-09 u2
-   0.00e+00   0.00e+00   6.50e-09   6.50e-09 u1

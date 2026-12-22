@@ -179,7 +179,6 @@ record_public_tests {
   liberty_ccsn
   liberty_float_as_str
   liberty_latch3
-  liberty_leakage_bad_when
   liberty_write_escaped_names
   liberty_malformed_ports
   liberty_retain
@@ -200,6 +199,8 @@ record_public_tests {
   power_pin_delete
   power_clock_gate_test_enable
   power_delay_change
+  power_leakage_bus_when
+  power_leakage_statetable
   power_leakage_when_output
   power_slew_limit
   power_test_cell_port

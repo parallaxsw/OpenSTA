@@ -1853,9 +1853,10 @@ LibertyReader::readCellAttributes(LibertyCell *cell,
   }
 
   readScaleFactors(cell, cell_group);
+  // Make statetable internal ports before they are referenced by leakage groups.
+  readStatetable(cell, cell_group);
   readLeakageGrouops(cell, cell_group);
   readGeneratedClocks(cell, cell_group);
-  readStatetable(cell, cell_group);
   readModeDefs(cell, cell_group);
 }
 
@@ -2760,37 +2761,17 @@ void
 LibertyReader::readLeakageGrouops(LibertyCell *cell,
                                   const LibertyGroup *cell_group)
 {
-  const LibertyGroupSeq &leak_groups = cell_group->findSubgroups("leakage_power");
-  float cell_leakage;
-  bool cell_leakage_exists;
-  cell->leakagePower(cell_leakage, cell_leakage_exists);
-  StringSet uncond_pg_pins;
-  if (!cell_leakage_exists)
-    for (const LibertyGroup *leak_group : leak_groups)
-      if (leak_group->findAttrString("when").empty()) {
-        float power;
-        bool exists;
-        leak_group->findAttrFloat("value", power, exists);
-        if (exists)
-          uncond_pg_pins.insert(leak_group->findAttrString("related_pg_pin"));
-      }
-  for (const LibertyGroup *leak_group : leak_groups) {
+  for (const LibertyGroup *leak_group : cell_group->findSubgroups("leakage_power")) {
     FuncExpr *when = readFuncExpr(cell, leak_group, "when");
-    const std::string &related_pg_pin = leak_group->findAttrString("related_pg_pin");
-    if (when
-        || leak_group->findAttrString("when").empty()
-        || !(cell_leakage_exists || uncond_pg_pins.contains(related_pg_pin))) {
-      float power;
-      bool exists;
-      leak_group->findAttrFloat("value", power, exists);
-      if (exists) {
-        LibertyPort *related_pg_port = findLibertyPort(cell, leak_group,
-                                                       "related_pg_pin");
-        cell->makeLeakagePower(related_pg_port, when, power * power_scale_);
-      }
-      else
-        warn(1307, leak_group, "leakage_power missing value.");
+    float power;
+    bool exists;
+    leak_group->findAttrFloat("value", power, exists);
+    if (exists) {
+      LibertyPort *related_pg_port = findLibertyPort(cell, leak_group, "related_pg_pin");
+      cell->makeLeakagePower(related_pg_port, when, power * power_scale_);
     }
+    else
+      warn(1307, leak_group, "leakage_power missing value.");
   }
 }
 
