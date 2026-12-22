@@ -99,6 +99,10 @@ public:
   void clear();
   void noiseDelaysInvalid();
   void removeNoiseAnnotations();
+  void removeStaleNoiseDelays(float min_coupling_sum_ratio,
+                              float min_coupling_ratio,
+                              const Scene *scene,
+                              const MinMaxAll *min_max);
 
   // Annotate noise delays and slews for all design nets.
   void annotateNoiseDelays(float min_coupling_sum_ratio,
@@ -392,6 +396,10 @@ protected:
 private:
   PrimaDelayCalc *prima_dcalc_;
   DcalcResults noise_delays_;
+  float noise_min_coupling_sum_ratio_{0.0};
+  float noise_min_coupling_ratio_{0.0};
+  SceneSeq noise_scenes_;
+  const MinMaxAll *noise_min_max_{nullptr};
   bool found_coupling_caps_{false};
   bool reported_warning_{false};
 };

@@ -183,6 +183,20 @@ DelayNoise::removeNoiseAnnotations()
   }
 }
 
+void
+DelayNoise::removeStaleNoiseDelays(float min_coupling_sum_ratio,
+                                   float min_coupling_ratio,
+                                   const Scene *scene,
+                                   const MinMaxAll *min_max)
+{
+  if (min_coupling_sum_ratio != noise_min_coupling_sum_ratio_
+      || min_coupling_ratio != noise_min_coupling_ratio_
+      || (min_max != noise_min_max_
+          && noise_min_max_ != MinMaxAll::all())
+      || std::ranges::find(noise_scenes_, scene) == noise_scenes_.end())
+    removeNoiseAnnotations();
+}
+
 // For report path noise field.
 void
 DelayNoise::wireDelayIncr(Edge *wire_edge,
@@ -210,6 +224,10 @@ DelayNoise::ensureNoiseDelays(float min_coupling_sum_ratio,
     // Save results in noise_delays_ for reference by path reporting.
     noise_delays_ = findAllNoiseDelays(min_coupling_sum_ratio, min_coupling_ratio,
                                        scenes, min_max);
+    noise_min_coupling_sum_ratio_ = min_coupling_sum_ratio;
+    noise_min_coupling_ratio_ = min_coupling_ratio;
+    noise_scenes_ = scenes;
+    noise_min_max_ = min_max;
 
     if (!found_coupling_caps_)
       report_->warn(2182, "No coupling capacitors found. Use read_spef -keep_capacitive_coupling.");
