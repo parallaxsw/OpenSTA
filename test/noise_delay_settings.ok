@@ -1,0 +1,60 @@
+Net u1y
+  delay     noise      total   slew
+    8.7 +    16.7 ->    25.4    47.3 ->    80.7 ^ max l1/A
+    8.5 +     5.5 ->    14.0    39.8 ->    60.5 v max l1/A
+    8.6 +    16.7 ->    25.3    47.3 ->    80.7 ^ max l2/A
+    8.4 +     5.5 ->    13.9    39.8 ->    60.5 v max l2/A
+    8.8 +    16.7 ->    25.4    47.3 ->    80.8 ^ max l3/B
+    8.6 +     5.5 ->    14.1    39.8 ->    60.5 v max l3/B
+    8.8 +    16.7 ->    25.4    47.3 ->    80.8 ^ max l4/B
+    8.6 +     5.5 ->    14.1    39.8 ->    60.5 v max l4/B
+Net a2y
+  delay     noise      total   slew
+    6.9 -     3.7 ->     3.2    55.8 ->    35.1 ^ min l5/B
+    6.6 -     3.5 ->     3.1    45.8 ->    29.2 v min l5/B
+    6.9 -     3.7 ->     3.3    55.8 ->    35.1 ^ min l7/B
+    6.7 -     3.5 ->     3.1    45.8 ->    29.2 v min l7/B
+    6.9 -     3.7 ->     3.2    55.8 ->    35.1 ^ min l8/B
+    6.7 -     3.5 ->     3.1    45.8 ->    29.2 v min l8/B
+    6.9 -     3.7 ->     3.3    55.8 ->    35.1 ^ min l9/B
+    6.7 -     3.5 ->     3.2    45.8 ->    29.2 v min l9/B
+Found 3 nets with coupling caps over threshold.
+Annoated 11 load pin slews / wire delays.
+Startpoint: in1 (input port clocked by clk)
+Endpoint: l4/Y (internal pin)
+Path Group: unconstrained
+Path Type: max
+
+ Noise  Delay   Time   Description
+-------------------------------------------------------------
+        100.0  100.0 ^ input external delay
+          0.0  100.0 ^ in1 (in)
+          0.0  100.0 ^ u1/A (AND3x4_ASAP7_75t_R)
+         31.5  131.5 ^ u1/Y (AND3x4_ASAP7_75t_R)
+  16.7   25.4  157.0 ^ l4/B (AND3x2_ASAP7_75t_R)
+         38.4  195.4 ^ l4/Y (AND3x2_ASAP7_75t_R)
+               195.4   data arrival time
+-------------------------------------------------------------
+(Path is unconstrained)
+
+
+Found 3 nets with coupling caps over threshold.
+Annoated 11 load pin slews / wire delays.
+Startpoint: in1 (input port clocked by clk)
+Endpoint: l4/Y (internal pin)
+Path Group: unconstrained
+Path Type: max
+
+ Noise  Delay   Time   Description
+-------------------------------------------------------------
+        100.0  100.0 ^ input external delay
+          0.0  100.0 ^ in1 (in)
+          0.0  100.0 ^ u1/A (AND3x4_ASAP7_75t_R)
+         31.5  131.5 ^ u1/Y (AND3x4_ASAP7_75t_R)
+  16.7   25.4  157.0 ^ l4/B (AND3x2_ASAP7_75t_R)
+         38.4  195.4 ^ l4/Y (AND3x2_ASAP7_75t_R)
+               195.4   data arrival time
+-------------------------------------------------------------
+(Path is unconstrained)
+
+

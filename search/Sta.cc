@@ -6793,6 +6793,7 @@ Sta::annotateNoiseDelays(float min_coupling_sum_ratio,
                          const MinMaxAll *min_max)
 {
   if (libraryHasCcsModels()) {
+    delay_noise_->removeNoiseAnnotations();
     noiseDelayPreamble();
     delay_noise_->annotateNoiseDelays(min_coupling_sum_ratio,
                                       min_coupling_ratio, scenes, min_max);
@@ -6809,6 +6810,8 @@ Sta::reportNoiseDelays(size_t max_count,
                        int digits)
 {
   if (libraryHasCcsModels()) {
+    delay_noise_->removeStaleNoiseDelays(min_coupling_sum_ratio,
+                                         min_coupling_ratio, scene, min_max);
     noiseDelayPreamble();
     delay_noise_->reportNoiseDelays(max_count, drvr_rf, min_coupling_sum_ratio,
                                     min_coupling_ratio, scene, min_max, digits);
