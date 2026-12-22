@@ -6037,6 +6037,9 @@ Sta::findFaninPins(PinSeq *to,
   ensureLevelized();
   mode->sim()->ensureConstantsPropagated();
   PinSet fanin(network_);
+  // An empty tcl list is null.
+  if (to == nullptr)
+    return fanin;
   FaninSrchPred pred(thru_disabled, thru_constants, this);
   for (const Pin *pin : *to) {
     if (network_->isHierarchical(pin)) {
@@ -6138,6 +6141,9 @@ Sta::findFanoutPins(PinSeq *from,
   ensureLevelized();
   mode->sim()->ensureConstantsPropagated();
   PinSet fanout(network_);
+  // An empty tcl list is null.
+  if (from == nullptr)
+    return fanout;
   FanInOutSrchPred pred(thru_disabled, thru_constants, this);
   for (const Pin *pin : *from) {
     if (network_->isHierarchical(pin)) {
