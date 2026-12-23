@@ -75,6 +75,7 @@ public:
                       const std::string &net_name);
   // Name of the net inside the module that is connected to a port bit.
   std::string portNetName(const std::string &port_name) const;
+  const std::map<std::string, std::string> &portNetNames() const { return port_net_names_; }
   void parseDcl(VerilogDcl *dcl,
                 VerilogReader *reader);
 
@@ -397,6 +398,7 @@ public:
   int size(VerilogModule *module) override;
   VerilogNetNameIterator *nameIterator(VerilogModule *module,
                                        VerilogReader *reader) override;
+  VerilogNet *net() const { return net_; }
   bool hasNet() override { return net_ != nullptr; }
 
 private:

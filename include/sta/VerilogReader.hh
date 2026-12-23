@@ -240,6 +240,9 @@ protected:
                        VerilogModule *parent_module,
                        VerilogBindingTbl *parent_bindings);
   void bindGlobalNets(VerilogBindingTbl *bindings);
+  void makeNamedPortTerms(Instance *inst,
+                          VerilogModule *module,
+                          VerilogBindingTbl *bindings);
   void makeNamedInstPins1(Cell *cell,
                           Instance *inst,
                           VerilogModuleInst *mod_inst,

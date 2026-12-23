@@ -250,6 +250,9 @@ record_public_tests {
   verilog_port_bundle_bus
   verilog_port_bundle_find_pin
   verilog_port_bundle_ordered
+  verilog_port_bundle_write1
+  verilog_port_bundle_write2
+  verilog_port_bundle_write3
   verilog_port_concat
   verilog_input_alias
   verilog_input_alias_shared_inputs
