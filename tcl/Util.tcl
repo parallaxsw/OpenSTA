@@ -393,7 +393,7 @@ proc sdc_file_line { } {
       return [dict get [info frame $fr] line]
     }
     if { $type == "proc" \
-           && [lindex [dict get [info frame $fr] cmd] 0] == "include_file" } {
+           && [string match "include_file *" [dict get [info frame $fr] cmd]] } {
       return $cmd_start_line
     }
   }

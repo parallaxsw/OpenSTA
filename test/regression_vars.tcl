@@ -292,6 +292,7 @@ record_public_tests {
   verilog_write_escape
   verilog_write_gzip
   verilog_unconnected_hpin
+  warn_proc_expand_args
   write_path_spice_arc_sense
   write_path_spice_async_set_reset
   write_sdf_gzip
