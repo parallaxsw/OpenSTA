@@ -27,6 +27,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "Bdd.hh"
 #include "Network.hh"
@@ -96,6 +97,9 @@ public:
   void reportInstsJson(const InstanceSeq &insts,
                        const Scene *scene,
                        int digits);
+  void reportHighestInstsJson(size_t count,
+                              const Scene *scene,
+                              int digits);
   InstPowers highestInstPowers(size_t count,
                                const Scene *scene);
   InstPowers sortInstsByPower(const InstanceSeq &insts,
@@ -163,6 +167,8 @@ protected:
   void reportPowerInstJson(const Instance *inst,
                            const PowerResult &power,
                            int digits);
+  void reportInstPowersJson(const InstPowers &inst_pwrs,
+                            int digits);
 
   void ensureInstPowers();
   void findInstPowers();
@@ -240,11 +246,14 @@ protected:
 			   const LibertyPort *cofactor_port,
 			   bool cofactor_positive);
   float findInputDuty(const Instance *inst,
-		      FuncExpr *func,
-		      const InternalPower *pwr);
+                      FuncExpr *func,
+                      LibertyPort *from_port,
+                      FuncExpr *when,
+                      const std::vector<FuncExpr *> &covered);
   float evalDiffDuty(FuncExpr *expr,
                      LibertyPort *from_port,
                      FuncExpr *when,
+                     const std::vector<FuncExpr *> &covered,
                      const Instance *inst);
   bool evalBddChangeDensity(DdNode *bdd,
                             const Instance *inst,
@@ -274,6 +283,8 @@ protected:
                         const Instance *inst);
   float evalBddDuty(DdNode *bdd,
                     const Instance *inst);
+  float findPortDuty(const Instance *inst,
+                     const LibertyPort *port);
   // Probability that a when condition is true. Output pins are replaced by
   // their functions so conditions such as "!A & Y" on an inverter are not
   // evaluated as if A and Y were independent.
@@ -283,6 +294,9 @@ protected:
   // functions. The caller dereferences it and clears the BDD variable map.
   DdNode *whenBdd(FuncExpr *when,
                   const Instance *inst);
+  // Referenced BDD of the states not covered by any when condition.
+  DdNode *uncoveredBdd(const std::vector<FuncExpr *> &whens,
+                       const Instance *inst);
   size_t pinCount();
 
 private:

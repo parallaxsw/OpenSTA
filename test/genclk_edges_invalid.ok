@@ -1,0 +1,9 @@
+Warning 1346: genclk_edges_invalid.lib line 22, cell GEN_TWO generated_clock gen_two edges size must be odd and at least 3.
+Warning 1346: genclk_edges_invalid.lib line 43, cell GEN_FOUR generated_clock gen_four edges size must be odd and at least 3.
+Warning 1347: genclk_edges_invalid.lib line 64, cell GEN_ZERO generated_clock gen_zero edges must be at least 1.
+Warning 1348: genclk_edges_invalid.lib line 85, cell GEN_DECREASING generated_clock gen_decreasing edges are not monotonically increasing.
+Warning 1349: genclk_edges_invalid.lib line 106, cell GEN_SHIFTS generated_clock gen_shifts shifts length does not match edges length.
+Clock                   Period          Waveform
+----------------------------------------------------
+clk                      10.00        0.00      5.00
+u_three/CLK_OUT          20.00        0.00     10.00 (generated)

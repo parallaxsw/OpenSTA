@@ -27,6 +27,7 @@
 #include <cstddef>
 #include <map>
 #include <queue>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -68,6 +69,7 @@ public:
   ~Genclks() override;
   void clear();
   void ensureInsertionDelays();
+  bool isInsertionDelayFanin(const Vertex *vertex) const;
   VertexSet *fanins(const Clock *clk);
   void findLatchFdbkEdges(const Clock *clk);
   EdgeSet &latchFdbkEdges(const Clock *clk);
@@ -155,6 +157,7 @@ private:
   GenclkSrcPathMap genclk_src_paths_;
   GenclkInfoMap genclk_info_map_;
   VertexGenclkSrcPathsMap vertex_src_paths_map_;
+  std::unordered_set<const Vertex *> insertion_delay_fanins_;
 
   friend class GenclkSrcArrivalVisitor;
 };
