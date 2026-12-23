@@ -686,9 +686,9 @@ PropActivityVisitor::visit(Vertex *vertex)
         if (func == nullptr) {
           LibertyCell *test_cell = port->libertyCell()->testCell();
           if (test_cell) {
-            port = test_cell->findLibertyPort(port->name());
-            if (port)
-              func = port->function();
+            LibertyPort *test_port = test_cell->findLibertyPort(port->name());
+            if (test_port)
+              func = test_port->function();
           }
         }
         if (func) {
@@ -876,6 +876,7 @@ float
 Power::evalDiffDuty(FuncExpr *expr,
                     LibertyPort *from_port,
                     FuncExpr *when,
+                    const std::vector<FuncExpr *> &covered,
                     const Instance *inst)
 {
   DdNode *bdd = bdd_.funcBdd(expr);
@@ -884,13 +885,17 @@ Power::evalDiffDuty(FuncExpr *expr,
   DdNode *diff = Cudd_bddBooleanDiff(bdd_.cuddMgr(), bdd, var_index);
   Cudd_Ref(diff);
   // Weight state dependent internal power groups by P(when).
-  if (when) {
-    DdNode *when_bdd = whenBdd(when, inst);
-    DdNode *diff_when = Cudd_bddAnd(bdd_.cuddMgr(), diff, when_bdd);
-    Cudd_Ref(diff_when);
-    Cudd_RecursiveDeref(bdd_.cuddMgr(), when_bdd);
+  DdNode *cond_bdd = nullptr;
+  if (when)
+    cond_bdd = whenBdd(when, inst);
+  else if (!covered.empty())
+    cond_bdd = uncoveredBdd(covered, inst);
+  if (cond_bdd) {
+    DdNode *diff_cond = Cudd_bddAnd(bdd_.cuddMgr(), diff, cond_bdd);
+    Cudd_Ref(diff_cond);
+    Cudd_RecursiveDeref(bdd_.cuddMgr(), cond_bdd);
     Cudd_RecursiveDeref(bdd_.cuddMgr(), diff);
-    diff = diff_when;
+    diff = diff_cond;
   }
   float duty = evalBddDuty(diff, inst);
 
@@ -925,18 +930,32 @@ Power::evalBddDuty(DdNode *bdd,
     float var_duty;
     if (port->direction()->isInternal())
       var_duty = findSeqActivity(inst, const_cast<LibertyPort *>(port)).duty();
-    else {
-      const Pin *pin = findLinkPin(inst, port);
-      if (pin == nullptr)
-        return 0.0;
-      var_duty = findActivity(pin).duty();
-    }
+    else
+      var_duty = findPortDuty(inst, port);
     float duty = duty0 * (1.0 - var_duty) + duty1 * var_duty;
     if (Cudd_IsComplement(bdd))
       duty = 1.0 - duty;
     return duty;
   }
   return 0.0;
+}
+
+float
+Power::findPortDuty(const Instance *inst,
+                    const LibertyPort *port)
+{
+  if (port->hasMembers()) {
+    // Average the duties of the bus bits.
+    float duty = 0.0;
+    LibertyPortMemberIterator bit_iter(port);
+    while (bit_iter.hasNext())
+      duty += findPortDuty(inst, bit_iter.next());
+    return duty / port->size();
+  }
+  else {
+    const Pin *pin = findLinkPin(inst, port);
+    return pin ? findActivity(pin).duty() : 0.0;
+  }
 }
 
 // https://www.brown.edu/Departments/Engineering/Courses/engn2912/Lectures/LP-02-logic-power-est.pdf
@@ -1495,30 +1514,58 @@ Power::findInputInternalPower(const Pin *pin,
       debugPrint(debug_, "power", 2, "       when  act/ns duty  energy    power");
       const Pvt *pvt = scene->sdc()->operatingConditions(MinMax::max());
       Vertex *vertex = graph_->pinLoadVertex(pin);
-      float internal = 0.0;
+      std::vector<float> when_duties;
+      when_duties.reserve(internal_pwrs.size());
+      std::map<std::pair<LibertyPort *, LibertyPort *>,
+               std::array<float, RiseFall::index_count>> when_duty_sums;
       for (const InternalPower *pwr : internal_pwrs) {
+        FuncExpr *when = pwr->when();
+        float when_duty = when ? whenDuty(when, inst) : 0.0;
+        when_duties.push_back(when_duty);
+        if (when) {
+          auto &duty_sums = when_duty_sums[{pwr->relatedPort(), pwr->relatedPgPin()}];
+          for (const RiseFall *rf : RiseFall::range()) {
+            if (pwr->model(rf).model())
+              duty_sums[rf->index()] += when_duty;
+          }
+        }
+      }
+      float internal = 0.0;
+      for (size_t pwr_index = 0; pwr_index < internal_pwrs.size(); pwr_index++) {
+        const InternalPower *pwr = internal_pwrs[pwr_index];
         LibertyPort *related_pg_pin = pwr->relatedPgPin();
+        FuncExpr *when = pwr->when();
+        const auto duty_sums = when_duty_sums.find({pwr->relatedPort(), related_pg_pin});
         float energy = 0.0;
+        float weighted_energy = 0.0;
+        float duty_sum = 0.0;
         int rf_count = 0;
         for (const RiseFall *rf : RiseFall::range()) {
           float slew = getSlew(vertex, rf, scene);
           if (!delayIsInf(slew, this)) {
-            float table_energy = pwr->power(rf, pvt, slew, load_cap);
-            energy += table_energy;
+            if (pwr->model(rf).model()) {
+              // Conditional groups are assumed disjoint. Only tables for
+              // this edge can cover states of the default table.
+              float duty = when ? when_duties[pwr_index] : 1.0F;
+              if (!when && duty_sums != when_duty_sums.end())
+                duty = std::max(1.0F - duty_sums->second[rf->index()], 0.0F);
+              float table_energy = pwr->power(rf, pvt, slew, load_cap);
+              energy += table_energy;
+              duty_sum += duty;
+              weighted_energy += table_energy * duty;
+            }
             rf_count++;
           }
         }
-        if (rf_count)
+        if (rf_count) {
           energy /= rf_count;  // average non-inf energies
-        float duty = 1.0;      // fallback default
-        FuncExpr *when = pwr->when();
-        // Weight each group by P(when).
-        if (when)
-          duty = whenDuty(when, inst);
-        float port_internal = energy * duty * activity.density();
+          duty_sum /= rf_count;
+          weighted_energy /= rf_count;
+        }
+        float port_internal = weighted_energy * activity.density();
         debugPrint(debug_, "power", 2, " {} {}  {:.2f}  {:.2f} {:9.2e} {:9.2e} {}",
                    port->name(), when ? when->to_string() : "",
-                   activity.density() * 1e-9, duty, energy, port_internal,
+                   activity.density() * 1e-9, duty_sum, energy, port_internal,
                    related_pg_pin ? related_pg_pin->name() : "no pg_pin");
         internal += port_internal;
       }
@@ -1573,66 +1620,108 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
   const LibertyPort *to_scene_port = to_port->scenePort(scene, min_max);
   FuncExpr *func = to_port->function();
 
-  std::map<LibertyPort *, float> pg_duty_sum;
-  for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
-    const LibertyPort *from_scene_port = pwr->relatedPort();
-    if (from_scene_port) {
-      const Pin *from_pin = findLinkPin(inst, from_scene_port);
-      float from_density = findActivity(from_pin).density();
-      float duty = findInputDuty(inst, func, pwr);
-      LibertyPort *related_pg_pin = pwr->relatedPgPin();
-      // Note related_pg_pin may be null.
-      pg_duty_sum[related_pg_pin] += from_density * duty;
+  const InternalPowerPtrSeq &internal_pwrs = scene_cell->internalPowers(to_scene_port);
+  using EdgeWhens = std::array<std::vector<FuncExpr *>, RiseFall::index_count>;
+  std::map<std::pair<LibertyPort *, LibertyPort *>, EdgeWhens> related_whens;
+  for (const InternalPower *pwr : internal_pwrs) {
+    FuncExpr *when = pwr->when();
+    if (when) {
+      auto &edge_whens = related_whens[{pwr->relatedPort(), pwr->relatedPgPin()}];
+      for (const RiseFall *rf : RiseFall::range()) {
+        if (pwr->model(rf).model())
+          edge_whens[rf->index()].push_back(when);
+      }
     }
+  }
+
+  struct ArcActivity
+  {
+    const Pin *from_pin;
+    float from_density;
+    std::array<float, RiseFall::index_count> duties{};
+  };
+  std::vector<ArcActivity> arc_activities;
+  arc_activities.reserve(internal_pwrs.size());
+  std::map<LibertyPort *, std::array<float, RiseFall::index_count>> pg_duty_sums;
+  const EdgeWhens empty_whens{};
+  for (const InternalPower *pwr : internal_pwrs) {
+    LibertyPort *from_scene_port = pwr->relatedPort();
+    const Pin *from_pin = from_scene_port ? findLinkPin(inst, from_scene_port) : nullptr;
+    ArcActivity arc{from_pin, from_pin ? findActivity(from_pin).density() : 0.0F};
+    if (from_pin) {
+      FuncExpr *when = pwr->when();
+      LibertyPort *related_pg_pin = pwr->relatedPgPin();
+      auto whens = related_whens.find({from_scene_port, related_pg_pin});
+      const auto &edge_whens = whens != related_whens.end() ? whens->second : empty_whens;
+      bool shared_duty = when || edge_whens[0] == edge_whens[1];
+      auto &duty_sums = pg_duty_sums[related_pg_pin];
+      const RiseFall *prev_rf = nullptr;
+      for (const RiseFall *rf : RiseFall::range()) {
+        if (pwr->model(rf).model()) {
+          size_t rf_index = rf->index();
+          float duty = shared_duty && prev_rf
+            ? arc.duties[prev_rf->index()]
+            : findInputDuty(inst, func, network_->libertyPort(from_pin), when,
+                            edge_whens[rf_index]);
+          arc.duties[rf_index] = duty;
+          duty_sums[rf_index] += arc.from_density * duty;
+          prev_rf = rf;
+        }
+      }
+    }
+    arc_activities.push_back(arc);
   }
 
   debugPrint(debug_, "power", 2,
              "             when act/ns  duty  wgt   energy    power");
   float internal = 0.0;
-  for (const InternalPower *pwr : scene_cell->internalPowers(to_scene_port)) {
+  for (size_t pwr_index = 0; pwr_index < internal_pwrs.size(); pwr_index++) {
+    const InternalPower *pwr = internal_pwrs[pwr_index];
+    const ArcActivity &arc = arc_activities[pwr_index];
     FuncExpr *when = pwr->when();
     LibertyPort *related_pg_pin = pwr->relatedPgPin();
-    float duty = findInputDuty(inst, func, pwr);
-    Vertex *from_vertex = nullptr;
-    bool positive_unate = true;
     const LibertyPort *from_scene_port = pwr->relatedPort();
-    const Pin *from_pin = nullptr;
-    if (from_scene_port) {
-      positive_unate = isPositiveUnate(scene_cell, from_scene_port, to_scene_port);
-      from_pin = findLinkPin(inst, from_scene_port);
-      if (from_pin)
-        from_vertex = graph_->pinLoadVertex(from_pin);
-    }
+    Vertex *from_vertex = arc.from_pin ? graph_->pinLoadVertex(arc.from_pin) : nullptr;
+    bool positive_unate =
+      !from_scene_port || isPositiveUnate(scene_cell, from_scene_port, to_scene_port);
+    auto duty_sums = pg_duty_sums.find(related_pg_pin);
     float energy = 0.0;
+    float weighted_energy = 0.0;
+    float duty_sum = 0.0;
+    float weight_sum = 0.0;
     int rf_count = 0;
     for (const RiseFall *to_rf : RiseFall::range()) {
       // Use unateness to find from_rf.
       const RiseFall *from_rf = positive_unate ? to_rf : to_rf->opposite();
-      float slew = from_vertex
-        ? getSlew(from_vertex, from_rf, scene)
-	: 0.0;
+      float slew = from_vertex ? getSlew(from_vertex, from_rf, scene) : 0.0F;
       if (!delayIsInf(slew, this)) {
-	float table_energy = pwr->power(to_rf, pvt, slew, load_cap);
-	energy += table_energy;
-	rf_count++;
+        if (pwr->model(to_rf).model()) {
+          size_t rf_index = to_rf->index();
+          float total_duty = duty_sums != pg_duty_sums.end()
+            ? duty_sums->second[rf_index]
+            : 0.0F;
+          float duty = arc.duties[rf_index];
+          float weight = total_duty != 0.0F ? arc.from_density * duty / total_duty : 0.0F;
+          float table_energy = pwr->power(to_rf, pvt, slew, load_cap);
+          energy += table_energy;
+          weighted_energy += weight * table_energy;
+          duty_sum += duty;
+          weight_sum += weight;
+        }
+        rf_count++;
       }
     }
-    if (rf_count)
+    if (rf_count) {
       energy /= rf_count;  // average non-inf energies
-    auto duty_sum_iter = pg_duty_sum.find(related_pg_pin);
-    float weight = 0.0;
-    if (duty_sum_iter != pg_duty_sum.end()) {
-      float duty_sum = duty_sum_iter->second;
-      if (duty_sum != 0.0 && from_pin) {
-        float from_density = findActivity(from_pin).density();
-        weight = from_density * duty / duty_sum;
-      }
+      weighted_energy /= rf_count;
+      duty_sum /= rf_count;
+      weight_sum /= rf_count;
     }
-    float port_internal = weight * energy * to_activity.density();
+    float port_internal = weighted_energy * to_activity.density();
     debugPrint(debug_, "power", 2, "{} -> {} {}  {:.3f} {:.3f} {:.3f} {:9.2e} {:9.2e} {}",
                from_scene_port ? from_scene_port->name() : "-", to_port->name(),
                when ? when->to_string() : "", to_activity.density() * 1e-9,
-               duty, weight, energy, port_internal,
+               duty_sum, weight_sum, energy, port_internal,
                related_pg_pin ? related_pg_pin->name() : "no pg_pin");
     internal += port_internal;
   }
@@ -1642,28 +1731,26 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
 float
 Power::findInputDuty(const Instance *inst,
                      FuncExpr *func,
-                     const InternalPower *pwr)
+                     LibertyPort *from_port,
+                     FuncExpr *when,
+                     const std::vector<FuncExpr *> &covered)
 {
-  const LibertyPort *from_scene_port = pwr->relatedPort();
-  if (from_scene_port) {
-    LibertyPort *from_port =
-        findLinkPort(network_->libertyCell(inst), from_scene_port);
-    const Pin *from_pin = network_->findPin(inst, from_port);
-    if (from_pin) {
-      FuncExpr *when = pwr->when();
-      Vertex *from_vertex = graph_->pinLoadVertex(from_pin);
-      if (func && func->hasPort(from_port)) {
-        float duty = evalDiffDuty(func, from_port, when, inst);
-        return duty;
-      }
-      else if (when)
-        return whenDuty(when, inst);
-      else if (scene_->mode()->clkNetwork()->isClock(from_vertex->pin()))
-        return 0.5;
-      return 0.5;
-    }
+  if (func && func->hasPort(from_port))
+    return evalDiffDuty(func, from_port, when, covered, inst);
+  if (when)
+    return whenDuty(when, inst);
+
+  // Without a Boolean sensitization function (e.g. CK -> Q), preserve the
+  // existing default probability on the fraction of states still uncovered.
+  constexpr float default_duty = 0.5F;
+  if (!covered.empty()) {
+    DdNode *bdd = uncoveredBdd(covered, inst);
+    float duty = evalBddDuty(bdd, inst);
+    Cudd_RecursiveDeref(bdd_.cuddMgr(), bdd);
+    bdd_.clearVarMap();
+    return default_duty * duty;
   }
-  return 0.0;
+  return default_duty;
 }
 
 // Hack to find cell port that corresponds to scene_port.
@@ -1758,6 +1845,24 @@ Power::whenDuty(FuncExpr *when,
   Cudd_RecursiveDeref(bdd_.cuddMgr(), bdd);
   bdd_.clearVarMap();
   return duty;
+}
+
+DdNode *
+Power::uncoveredBdd(const std::vector<FuncExpr *> &whens,
+                    const Instance *inst)
+{
+  DdManager *cudd_mgr = bdd_.cuddMgr();
+  DdNode *covered = Cudd_ReadLogicZero(cudd_mgr);
+  Cudd_Ref(covered);
+  for (FuncExpr *when : whens) {
+    DdNode *when_bdd = whenBdd(when, inst);
+    DdNode *covered1 = Cudd_bddOr(cudd_mgr, covered, when_bdd);
+    Cudd_Ref(covered1);
+    Cudd_RecursiveDeref(cudd_mgr, when_bdd);
+    Cudd_RecursiveDeref(cudd_mgr, covered);
+    covered = covered1;
+  }
+  return Cudd_Not(covered);
 }
 
 DdNode *
