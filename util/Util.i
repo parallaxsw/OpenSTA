@@ -517,9 +517,7 @@ is_object(const char *obj)
 const char *
 object_type(const char *obj)
 {
-  if (isTclObject(obj))
-    return tclObjectType(obj);
-  return "";
+  return isTclObject(obj) ? tclObjectType(obj) : "";
 }
 
 %} // inline

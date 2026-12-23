@@ -24,6 +24,7 @@
 
 #include "TclTypeHelpers.hh"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <string>
@@ -114,19 +115,17 @@ bool
 isTclObject(std::string_view name)
 {
   constexpr size_t type_index = 1 + sizeof(void*) * 2;
-  if (name.size() < type_index + 3
-      || name[0] != '_'
-      || name.substr(type_index, 3) != "_p_")
-    return false;
-  for (char ch : name.substr(1, type_index - 1)) {
-    if (!std::isxdigit(static_cast<unsigned char>(ch)))
-      return false;
-  }
-  for (char ch : name.substr(type_index + 3)) {
-    if (!(std::isalnum(static_cast<unsigned char>(ch)) || ch == '_'))
-      return false;
-  }
-  return true;
+  auto is_address_char = [] (unsigned char ch) {
+    return std::isxdigit(ch) != 0;
+  };
+  auto is_type_char = [] (unsigned char ch) {
+    return std::isalnum(ch) || ch == '_';
+  };
+  return name.size() >= type_index + 3
+    && name[0] == '_'
+    && name.substr(type_index, 3) == "_p_"
+    && std::all_of(name.begin() + 1, name.begin() + type_index, is_address_char)
+    && std::all_of(name.begin() + type_index + 3, name.end(), is_type_char);
 }
 
 const char *
@@ -212,14 +211,16 @@ ObjectArgs::getVars(Tcl_Obj *const vars[])
 int
 ObjectArgs::setVars(Tcl_Obj *const vars[])
 {
-  for (size_t i = 0; i < lists_.size(); i++) {
+  int result = TCL_OK;
+  for (size_t i = 0; result == TCL_OK && i < lists_.size(); i++) {
     if (lists_[i]
         && Tcl_ObjSetVar2(interp_, vars[i], nullptr, lists_[i],
                           TCL_LEAVE_ERR_MSG) == nullptr)
-      return TCL_ERROR;
+      result = TCL_ERROR;
   }
-  Tcl_ResetResult(interp_);
-  return TCL_OK;
+  if (result == TCL_OK)
+    Tcl_ResetResult(interp_);
+  return result;
 }
 
 int
@@ -255,34 +256,43 @@ ObjectArgs::parseObjects(Tcl_Obj *objects)
 int
 ObjectArgs::parseObject(Tcl_Obj *obj)
 {
+  int result;
   const char *name = Tcl_GetString(obj);
   if (isTclObject(name))
-    return appendObject(obj, tclObjectType(name));
-  Tcl_Size length;
-  if (Tcl_ListObjLength(interp_, obj, &length) != TCL_OK)
-    return TCL_ERROR;
-  if (length > 1)
-    return parseObjects(obj);
-  if (name[0] != '\0')
-    return findObjects(obj);
-  return TCL_OK;
+    result = appendObject(obj, tclObjectType(name));
+  else {
+    Tcl_Size length;
+    result = Tcl_ListObjLength(interp_, obj, &length);
+    if (result == TCL_OK) {
+      if (length > 1)
+        result = parseObjects(obj);
+      else if (name[0] != '\0')
+        result = findObjects(obj);
+    }
+  }
+  return result;
 }
 
 int
 ObjectArgs::appendObject(Tcl_Obj *obj,
                          std::string_view type)
 {
+  Tcl_Obj *list = nullptr;
   for (size_t i = 0; i < lists_.size(); i++) {
-    if (lists_[i] && type == object_arg_types[i].type)
-      return Tcl_ListObjAppendElement(interp_, lists_[i], obj);
+    if (type == object_arg_types[i].type)
+      list = lists_[i];
   }
-  return error(100, sta::format("unsupported object type {}.", type));
+  return list
+    ? Tcl_ListObjAppendElement(interp_, list, obj)
+    : error(100, sta::format("unsupported object type {}.", type));
 }
 
 int
 ObjectArgs::findObjects(Tcl_Obj *name)
 {
-  for (size_t i = 0; i < lists_.size(); i++) {
+  int result = TCL_OK;
+  bool found = false;
+  for (size_t i = 0; result == TCL_OK && !found && i < lists_.size(); i++) {
     const ObjectArgType &arg_type = object_arg_types[i];
     if (lists_[i] && arg_type.find_cmd) {
       Tcl_Obj *cmd = Tcl_NewStringObj(arg_type.find_cmd, -1);
@@ -292,17 +302,21 @@ ObjectArgs::findObjects(Tcl_Obj *name)
         Tcl_ListObjAppendElement(interp_, cmd, Tcl_NewBooleanObj(false));
         Tcl_ListObjAppendElement(interp_, cmd, Tcl_NewBooleanObj(false));
       }
-      if (eval(cmd) != TCL_OK)
-        return TCL_ERROR;
-      Tcl_Obj *matches = Tcl_GetObjResult(interp_);
-      Tcl_Size match_count;
-      if (Tcl_ListObjLength(interp_, matches, &match_count) != TCL_OK)
-        return TCL_ERROR;
-      if (match_count > 0)
-        return Tcl_ListObjAppendList(interp_, lists_[i], matches);
+      result = eval(cmd);
+      if (result == TCL_OK) {
+        Tcl_Obj *matches = Tcl_GetObjResult(interp_);
+        Tcl_Size match_count = 0;
+        result = Tcl_ListObjLength(interp_, matches, &match_count);
+        if (match_count > 0) {
+          result = Tcl_ListObjAppendList(interp_, lists_[i], matches);
+          found = true;
+        }
+      }
     }
   }
-  return warn(101, sta::format("object '{}' not found.", Tcl_GetString(name)));
+  if (result == TCL_OK && !found)
+    result = warn(101, sta::format("object '{}' not found.", Tcl_GetString(name)));
+  return result;
 }
 
 int
@@ -341,19 +355,20 @@ getObjectArgsCmd(ClientData,
                  int objc,
                  Tcl_Obj *const objv[])
 {
-  if (static_cast<size_t>(objc) != object_arg_types.size() + 2) {
+  int result = TCL_ERROR;
+  if (static_cast<size_t>(objc) == object_arg_types.size() + 2) {
+    ObjectArgs object_args(interp);
+    Tcl_Obj *const *vars = &objv[2];
+    object_args.getVars(vars);
+    if (object_args.parseObjects(objv[1]) == TCL_OK)
+      result = object_args.setVars(vars);
+  }
+  else
     Tcl_WrongNumArgs(interp, 1, objv,
                      "objects clks_var libcells_var libports_var cells_var"
                      " insts_var ports_var pins_var nets_var edges_var"
                      " timing_arc_sets_var");
-    return TCL_ERROR;
-  }
-  ObjectArgs object_args(interp);
-  Tcl_Obj *const *vars = &objv[2];
-  object_args.getVars(vars);
-  if (object_args.parseObjects(objv[1]) != TCL_OK)
-    return TCL_ERROR;
-  return object_args.setVars(vars);
+  return result;
 }
 
 ////////////////////////////////////////////////////////////////
