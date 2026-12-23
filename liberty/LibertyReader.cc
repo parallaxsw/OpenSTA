@@ -2814,9 +2814,9 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
       FloatSeq edge_shifts = readGeneratedClockShifts(gen_clk_group);
       if (edges_valid
           && checkGeneratedClockEdges(cell, gen_clk_group, name, edges, edge_shifts))
-        cell->makeLibertyGenClk(name.c_str(),
-                                clock_pin.c_str(),
-                                master_pin.empty() ? nullptr : master_pin.c_str(),
+        cell->makeLibertyGenClk(name,
+                                std::move(clock_pin),
+                                std::move(master_pin),
                                 divided_by,
                                 multiplied_by,
                                 duty_cycle,
