@@ -28,6 +28,8 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 
 #include "StringUtil.hh"
 
@@ -53,24 +55,22 @@ isBusName(std::string_view name,
 }
 
 // Parse the integer at the beginning of str that is followed by terminator.
-static bool
+// Returns the integer and true if it is valid.
+static std::pair<int, bool>
 parseSubscript(std::string_view str,
-               char terminator,
-               // Return value.
-               int &subscript)
+               char terminator)
 {
   const std::string subscript_str(str);
   const char *begin = subscript_str.c_str();
   char *end;
   const long value = std::strtol(begin, &end, 10);
-  if (end == begin
-      || value < std::numeric_limits<int>::min()
-      || value > std::numeric_limits<int>::max())
-    return false;
+  bool valid = end != begin
+    && value >= std::numeric_limits<int>::min()
+    && value <= std::numeric_limits<int>::max();
   while (*end == ' ')
     end++;
-  subscript = value;
-  return *end == terminator;
+  valid = valid && *end == terminator;
+  return {valid ? static_cast<int>(value) : 0, valid};
 }
 
 void
@@ -111,7 +111,7 @@ parseBusName(std::string_view name,
       size_t left = name.rfind(brkt_left_ch);
       if (left != std::string_view::npos) {
         // Simple bus subscript.
-        is_bus = parseSubscript(name.substr(left + 1), last_ch, index);
+        std::tie(index, is_bus) = parseSubscript(name.substr(left + 1), last_ch);
         if (is_bus)
           bus_name.append(name.substr(0, left));
       }
@@ -167,8 +167,10 @@ parseBusName(std::string_view name,
         // Check for bus range.
         size_t range = name.find(':', left);
         if (range != std::string_view::npos) {
-          is_range = parseSubscript(name.substr(left + 1), ':', from)
-            && parseSubscript(name.substr(range + 1), last_ch, to);
+          bool from_valid, to_valid;
+          std::tie(from, from_valid) = parseSubscript(name.substr(left + 1), ':');
+          std::tie(to, to_valid) = parseSubscript(name.substr(range + 1), last_ch);
+          is_range = from_valid && to_valid;
           is_bus = is_range;
         }
         else if (name[left + 1] == '*') {
@@ -176,7 +178,7 @@ parseBusName(std::string_view name,
           is_bus = true;
         }
         else {
-          is_bus = parseSubscript(name.substr(left + 1), last_ch, from);
+          std::tie(from, is_bus) = parseSubscript(name.substr(left + 1), last_ch);
           to = from;
         }
         if (is_bus)
