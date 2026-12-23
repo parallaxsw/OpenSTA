@@ -161,6 +161,7 @@ record_public_tests {
   genclk
   genclk_edges_invalid
   genclk_edges_redefine
+  genclk_fractional_edges
   genclk_timing
   get_filter
   get_is_buffer
