@@ -1,0 +1,6 @@
+write_verilog v: reported disk full
+write_verilog v.gz: reported disk full
+write_sdc sdc: reported disk full
+write_sdc -gzip sdc.gz: reported disk full
+write_sdf sdf: reported disk full
+write_sdf -gzip sdf.gz: reported disk full

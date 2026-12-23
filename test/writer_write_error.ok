@@ -1,0 +1,2 @@
+write_error: write_sdc reported the first write failure
+write_close_error: write_sdc reported the first write failure

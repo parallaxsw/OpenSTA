@@ -334,7 +334,7 @@ WriteSdc::write(std::string_view filename,
   writeEnvironment();
   writeDesignRules();
   writeVariables();
-  closeFile();
+  closeOutputFile(stream_, filename);
 }
 
 void
@@ -345,12 +345,6 @@ WriteSdc::openFile(std::string_view filename,
   stream_ = gzopen(filename_str.c_str(), gzip ? "wb" : "wT");
   if (stream_ == nullptr)
     throw FileNotWritable(filename);
-}
-
-void
-WriteSdc::closeFile()
-{
-  gzclose(stream_);
 }
 
 void

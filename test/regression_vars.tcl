@@ -140,7 +140,7 @@ record_example_tests {
   spef_parasitics
 }
 
-record_public_tests {
+set public_tests {
   bidirect_pad_fanout
   clk_skew_update1
   clk_skew_update2
@@ -243,6 +243,7 @@ record_public_tests {
   sdc_move_hpin
   sdc_net_delete
   sdc_pin_delete
+  sdc_write_gzip
   sdc_write_rise_fall_min_max
   sdf_incr_check1
   sdf_incr_check2
@@ -287,6 +288,7 @@ record_public_tests {
   verilog_unconnected_hpin
   write_path_spice_arc_sense
   write_path_spice_async_set_reset
+  write_sdf_gzip
   write_sdf_width
   write_timing_model7
   write_timing_model8
@@ -294,5 +296,17 @@ record_public_tests {
   write_timing_model_port_bundle
   write_timing_model_port_bundle_scalar
 }
+
+if { [file exists /dev/full] } {
+  lappend public_tests writer_close_error
+}
+# Ubuntu CI requires fault injection. Elsewhere strace may be absent or blocked.
+if { ([info exists env(STA_REQUIRE_STRACE)] && $env(STA_REQUIRE_STRACE))
+     || ($tcl_platform(os) eq "Linux"
+         && ![catch {exec strace -o /dev/null -P /dev/null -e trace=write \
+                         -e inject=write:error=ENOSPC:when=1 true}]) } {
+  lappend public_tests writer_write_error
+}
+record_public_tests $public_tests
 
 define_test_group fast [group_tests all]
