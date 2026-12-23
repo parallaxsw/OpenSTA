@@ -5405,6 +5405,12 @@ Sta::connectDrvrPinAfter(Vertex *vertex)
     mode->sdc()->clkHpinDisablesChanged(pin);
     mode->clkNetwork()->connectPinAfter(pin);
   }
+  // The other drivers on the net share its load with the new driver.
+  const PinSet *drvrs = network_->drivers(pin);
+  if (drvrs) {
+    for (const Pin *drvr_pin : *drvrs)
+      graph_delay_calc_->delayInvalid(drvr_pin);
+  }
   graph_delay_calc_->delayInvalid(vertex);
   search_->requiredInvalid(vertex);
   search_->endpointInvalid(vertex);
@@ -5527,6 +5533,8 @@ Sta::deleteEdge(Edge *edge)
   if (!edge->role()->isTimingCheck()) {
     search_->deleteEdgeBefore(edge);
     graph_delay_calc_->delayInvalid(to);
+    if (edge->role()->isWire())
+      graph_delay_calc_->delayInvalid(edge->from(graph_));
     levelize_->relevelizeFrom(to);
     levelize_->deleteEdgeBefore(edge);
     for (Mode *mode : modes_)
@@ -5623,6 +5631,8 @@ Sta::deleteInstancePinsBefore(const Instance *inst)
 void
 Sta::deletePinBefore(const Pin *pin)
 {
+  for (auto [name, parasitics] : parasitics_name_map_)
+    parasitics->deletePinBefore(pin);
   if (graph_) {
     debugPrint(debug_, "network_edit", 1, "delete pin {}",
                sdc_network_->pathName(pin));
@@ -5638,7 +5648,7 @@ Sta::deletePinBefore(const Pin *pin)
           Edge *edge = in_edge_iter.next();
           if (edge->role()->isWire()) {
             Vertex *from = edge->from(graph_);
-            // Only notify to_vertex (from_vertex will be deleted).
+            graph_delay_calc_->delayInvalid(from);
             search_->requiredInvalid(from);
           }
           levelize_->deleteEdgeBefore(edge);
@@ -6040,20 +6050,23 @@ Sta::findFaninPins(PinSeq *to,
   ensureLevelized();
   mode->sim()->ensureConstantsPropagated();
   PinSet fanin(network_);
-  FaninSrchPred pred(thru_disabled, thru_constants, this);
-  for (const Pin *pin : *to) {
-    if (network_->isHierarchical(pin)) {
-      EdgesThruHierPinIterator edge_iter(pin, network_, graph_);
-      while (edge_iter.hasNext()) {
-        Edge *edge = edge_iter.next();
-        findFaninPins(edge->from(graph_), flat, startpoints_only, inst_levels,
-                      pin_levels, fanin, pred, mode);
+  // An empty tcl list is null.
+  if (to) {
+    FaninSrchPred pred(thru_disabled, thru_constants, this);
+    for (const Pin *pin : *to) {
+      if (network_->isHierarchical(pin)) {
+        EdgesThruHierPinIterator edge_iter(pin, network_, graph_);
+        while (edge_iter.hasNext()) {
+          Edge *edge = edge_iter.next();
+          findFaninPins(edge->from(graph_), flat, startpoints_only, inst_levels,
+                        pin_levels, fanin, pred, mode);
+        }
       }
-    }
-    else {
-      Vertex *vertex = graph_->pinLoadVertex(pin);
-      findFaninPins(vertex, flat, startpoints_only, inst_levels, pin_levels, fanin,
-                    pred, mode);
+      else {
+        Vertex *vertex = graph_->pinLoadVertex(pin);
+        findFaninPins(vertex, flat, startpoints_only, inst_levels, pin_levels, fanin,
+                      pred, mode);
+      }
     }
   }
   return fanin;
@@ -6141,20 +6154,23 @@ Sta::findFanoutPins(PinSeq *from,
   ensureLevelized();
   mode->sim()->ensureConstantsPropagated();
   PinSet fanout(network_);
-  FanInOutSrchPred pred(thru_disabled, thru_constants, this);
-  for (const Pin *pin : *from) {
-    if (network_->isHierarchical(pin)) {
-      EdgesThruHierPinIterator edge_iter(pin, network_, graph_);
-      while (edge_iter.hasNext()) {
-        Edge *edge = edge_iter.next();
-        findFanoutPins(edge->to(graph_), flat, endpoints_only, inst_levels,
-                       pin_levels, fanout, pred, mode);
+  // An empty tcl list is null.
+  if (from) {
+    FanInOutSrchPred pred(thru_disabled, thru_constants, this);
+    for (const Pin *pin : *from) {
+      if (network_->isHierarchical(pin)) {
+        EdgesThruHierPinIterator edge_iter(pin, network_, graph_);
+        while (edge_iter.hasNext()) {
+          Edge *edge = edge_iter.next();
+          findFanoutPins(edge->to(graph_), flat, endpoints_only, inst_levels,
+                         pin_levels, fanout, pred, mode);
+        }
       }
-    }
-    else {
-      Vertex *vertex = graph_->pinDrvrVertex(pin);
-      findFanoutPins(vertex, flat, endpoints_only, inst_levels, pin_levels, fanout,
-                     pred, mode);
+      else {
+        Vertex *vertex = graph_->pinDrvrVertex(pin);
+        findFanoutPins(vertex, flat, endpoints_only, inst_levels, pin_levels, fanout,
+                       pred, mode);
+      }
     }
   }
   return fanout;
@@ -6738,6 +6754,15 @@ Sta::reportPowerInstsJson(const InstanceSeq &insts,
 {
   powerPreamble(scene);
   power_->reportInstsJson(insts, scene, digits);
+}
+
+void
+Sta::reportPowerHighestInstsJson(size_t count,
+                                 const Scene *scene,
+                                 int digits)
+{
+  powerPreamble(scene);
+  power_->reportHighestInstsJson(count, scene, digits);
 }
 
 void

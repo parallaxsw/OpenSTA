@@ -2251,10 +2251,8 @@ PathVisitor::visitFromPath(const Pin *from_pin,
           || sdc->isPathDelayInternalToBreak(from_pin))) {
       arc_delay = search_->deratedDelay(from_vertex, arc, edge, false,
                                         min_max, dcalc_ap, sdc);
-      if (!delayIsInf(arc_delay, this)) {
-        to_arrival = delaySum(from_arrival, arc_delay, this);
-        to_tag = search_->thruTag(from_tag, edge, to_rf, tag_cache_);
-      }
+      to_arrival = delaySum(from_arrival, arc_delay, this);
+      to_tag = search_->thruTag(from_tag, edge, to_rf, tag_cache_);
     }
   }
   if (to_tag)

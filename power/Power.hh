@@ -97,6 +97,9 @@ public:
   void reportInstsJson(const InstanceSeq &insts,
                        const Scene *scene,
                        int digits);
+  void reportHighestInstsJson(size_t count,
+                              const Scene *scene,
+                              int digits);
   InstPowers highestInstPowers(size_t count,
                                const Scene *scene);
   InstPowers sortInstsByPower(const InstanceSeq &insts,
@@ -164,6 +167,8 @@ protected:
   void reportPowerInstJson(const Instance *inst,
                            const PowerResult &power,
                            int digits);
+  void reportInstPowersJson(const InstPowers &inst_pwrs,
+                            int digits);
 
   void ensureInstPowers();
   void findInstPowers();
@@ -278,6 +283,8 @@ protected:
                         const Instance *inst);
   float evalBddDuty(DdNode *bdd,
                     const Instance *inst);
+  float findPortDuty(const Instance *inst,
+                     const LibertyPort *port);
   // Probability that a when condition is true. Output pins are replaced by
   // their functions so conditions such as "!A & Y" on an inverter are not
   // evaluated as if A and Y were independent.

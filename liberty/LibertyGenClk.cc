@@ -24,20 +24,22 @@
 
 #include "LibertyGenClk.hh"
 
+#include <utility>
+
 namespace sta {
 
-LibertyGenClk::LibertyGenClk(const char *name,
-                             const char *clock_pin,
-                             const char *master_pin,
+LibertyGenClk::LibertyGenClk(std::string name,
+                             std::string clock_pin,
+                             std::string master_pin,
                              int divided_by,
                              int multiplied_by,
                              float duty_cycle,
                              bool invert,
                              IntSeq *edges,
                              FloatSeq *edge_shifts) :
-  name_(name),
-  clock_pin_(clock_pin),
-  master_pin_(master_pin ? master_pin : ""),
+  name_(std::move(name)),
+  clock_pin_(std::move(clock_pin)),
+  master_pin_(std::move(master_pin)),
   divided_by_(divided_by),
   multiplied_by_(multiplied_by),
   duty_cycle_(duty_cycle),
