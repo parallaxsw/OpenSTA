@@ -930,18 +930,32 @@ Power::evalBddDuty(DdNode *bdd,
     float var_duty;
     if (port->direction()->isInternal())
       var_duty = findSeqActivity(inst, const_cast<LibertyPort *>(port)).duty();
-    else {
-      const Pin *pin = findLinkPin(inst, port);
-      if (pin == nullptr)
-        return 0.0;
-      var_duty = findActivity(pin).duty();
-    }
+    else
+      var_duty = findPortDuty(inst, port);
     float duty = duty0 * (1.0 - var_duty) + duty1 * var_duty;
     if (Cudd_IsComplement(bdd))
       duty = 1.0 - duty;
     return duty;
   }
   return 0.0;
+}
+
+float
+Power::findPortDuty(const Instance *inst,
+                    const LibertyPort *port)
+{
+  if (port->hasMembers()) {
+    // Average the duties of the bus bits.
+    float duty = 0.0;
+    LibertyPortMemberIterator bit_iter(port);
+    while (bit_iter.hasNext())
+      duty += findPortDuty(inst, bit_iter.next());
+    return duty / port->size();
+  }
+  else {
+    const Pin *pin = findLinkPin(inst, port);
+    return pin ? findActivity(pin).duty() : 0.0;
+  }
 }
 
 // https://www.brown.edu/Departments/Engineering/Courses/engn2912/Lectures/LP-02-logic-power-est.pdf
