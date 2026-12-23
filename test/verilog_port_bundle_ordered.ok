@@ -1,1 +1,10 @@
-Warning 2723: verilog_port_bundle_ordered.v line 9, instance u port px port expression cannot be connected.
+Instance u
+ Cell: sub
+ Library: verilog
+ Path cells: sub
+ Input pins:
+  px input a
+ Output pins:
+  py output y
+ Children:
+  g (INV_X1)

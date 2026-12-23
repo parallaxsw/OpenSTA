@@ -1,4 +1,27 @@
-out[1] output
-out[0] output
-q[1] output
-y output
+clk
+in[0]
+in[1]
+in[2]
+in[3]
+o[0]
+o[1]
+p[0]
+p[1]
+o[1] output
+o[0] output
+p[1] output
+p[0] output
+Net q[1]
+ Pin capacitance: 0.00
+ Wire capacitance: 0.00
+ Total capacitance: 0.00
+ Number of drivers: 1
+ Number of loads: 1
+ Number of pins: 2
+
+Driver pins
+ r2/Q output (DFF_X1)
+
+Load pins
+ p[1] output port
+

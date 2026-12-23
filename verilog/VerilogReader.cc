@@ -277,6 +277,7 @@ VerilogReader::makeCellPorts(Cell *cell,
                              VerilogNetSeq *ports)
 {
   StringSet port_names;
+  StringSet signal_names;
   for (VerilogNet *mod_port : *ports) {
     // A port expression without a port identifier (IEEE 1364-2005 A.1.4)
     // makes no port. They all have the same empty name, so check before
@@ -288,15 +289,17 @@ VerilogReader::makeCellPorts(Cell *cell,
     else if (!port_names.contains(mod_port->name())) {
       port_names.insert(mod_port->name());
       if (mod_port->isNamedPortRef())
-        makeNamedPortRefCellPorts(cell, module, mod_port, port_names);
-      else
+        makeNamedPortRefCellPort(cell, module, mod_port, signal_names);
+      else {
+        signal_names.insert(mod_port->name());
         makeCellPort(cell, module, mod_port->name());
+      }
     }
     else
       warn(165, module->filename(), module->line(),
            "module {} repeated port name {}.", module->name(), mod_port->name());
   }
-  checkModuleDcls(module, port_names);
+  checkModuleDcls(module, signal_names);
 }
 
 Port *
@@ -323,51 +326,89 @@ VerilogReader::makeCellPort(Cell *cell,
   }
 }
 
+// .port_name(port_expression)
+// The signals in the port expression are not visible outside the module.
 void
-VerilogReader::makeNamedPortRefCellPorts(Cell *cell,
-                                         VerilogModule *module,
-                                         VerilogNet *mod_port,
-                                         StringSet &port_names)
+VerilogReader::makeNamedPortRefCellPort(Cell *cell,
+                                        VerilogModule *module,
+                                        VerilogNet *mod_port,
+                                        StringSet &signal_names)
 {
-  PortSeq *member_ports = new PortSeq;
+  const std::string &port_name = mod_port->name();
+  int size = mod_port->size(module);
+  Port *port = (size > 1)
+    ? network_->makeBusPort(cell, port_name, size - 1, 0)
+    : network_->makePort(cell, port_name);
   VerilogNetNameIterator *net_name_iter = mod_port->nameIterator(module, this);
-  while (net_name_iter->hasNext()) {
-    const std::string &net_name = net_name_iter->next();
-    bool is_bus = false;
-    std::string bus_name;
-    int index;
-    if (module->declaration(net_name) == nullptr)
-      parseBusName(net_name, '[', ']', network_->pathEscape(), is_bus, bus_name, index);
-    VerilogDcl *bus_dcl = is_bus ? module->declaration(bus_name) : nullptr;
-    Port *port;
-    if (bus_dcl) {
-      port_names.insert(bus_name);
-      port = network_->makePort(cell, net_name);
-      network_->setDirection(port, bus_dcl->direction());
+  std::vector<Port*> port_bits = portBits(port);
+  for (Port *port_bit : port_bits) {
+    std::string net_name;
+    if (net_name_iter->hasNext()) {
+      net_name = net_name_iter->next();
+      auto [dcl, signal_name] = signalDeclaration(module, net_name);
+      if (dcl) {
+        signal_names.insert(signal_name);
+        if (port_bit == port_bits.front())
+          network_->setDirection(port, dcl->direction());
+        network_->setDirection(port_bit, dcl->direction());
+      }
+      else
+        warn(166, module->filename(), module->line(),
+             "module {} missing declaration for port {}.",
+             module->name(), net_name);
     }
-    else {
-      port_names.insert(net_name);
-      port = makeCellPort(cell, module, net_name);
-    }
-    member_ports->push_back(port);
+    module->setPortNetName(network_->name(port_bit), net_name);
   }
   delete net_name_iter;
-  // Note that the bundle does NOT have a port declaration.
-  network_->makeBundlePort(cell, mod_port->name(), member_ports);
+}
+
+// Return the declaration and declared name of a signal or bus signal bit.
+std::pair<VerilogDcl*, std::string>
+VerilogReader::signalDeclaration(VerilogModule *module,
+                                 const std::string &net_name)
+{
+  std::string signal_name = net_name;
+  VerilogDcl *dcl = module->declaration(signal_name);
+  if (dcl == nullptr) {
+    bool is_bus;
+    std::string bus_name;
+    int index;
+    parseBusName(net_name, '[', ']', network_->pathEscape(), is_bus, bus_name, index);
+    if (is_bus) {
+      signal_name = bus_name;
+      dcl = module->declaration(signal_name);
+    }
+  }
+  return {dcl, signal_name};
+}
+
+std::vector<Port*>
+VerilogReader::portBits(Port *port)
+{
+  std::vector<Port*> bits;
+  if (network_->hasMembers(port)) {
+    PortMemberIterator *member_iter = network_->memberIterator(port);
+    while (member_iter->hasNext())
+      bits.push_back(member_iter->next());
+    delete member_iter;
+  }
+  else
+    bits.push_back(port);
+  return bits;
 }
 
 // Make sure each declaration appears in the module port list.
 void
 VerilogReader::checkModuleDcls(VerilogModule *module,
-                               std::set<std::string> &port_names)
+                               std::set<std::string> &signal_names)
 {
-  for (auto const &[port_name, dcl] : *module->declarationMap()) {
+  for (auto const &[signal_name, dcl] : *module->declarationMap()) {
     const PortDirection *dir = dcl->direction();
     if ((dir->isInput() || dir->isOutput() || dir->isBidirect())
-        && !port_names.contains(port_name))
+        && !signal_names.contains(signal_name))
       linkWarn(197, module->filename(), module->line(),
                "module {} declared signal {} is not in the port list.",
-               module->name(), port_name);
+               module->name(), signal_name);
   }
 }
 
@@ -757,6 +798,20 @@ VerilogDcl *
 VerilogModule::declaration(std::string_view net_name)
 {
   return findStringKey(dcl_map_, net_name);
+}
+
+void
+VerilogModule::setPortNetName(const std::string &port_name,
+                              const std::string &net_name)
+{
+  port_net_names_[port_name] = net_name;
+}
+
+std::string
+VerilogModule::portNetName(const std::string &port_name) const
+{
+  auto port_net = port_net_names_.find(port_name);
+  return port_net == port_net_names_.end() ? port_name : port_net->second;
 }
 
 ////////////////////////////////////////////////////////////////
@@ -1566,24 +1621,26 @@ VerilogReader::linkNetwork(std::string_view top_cell_name,
           network_->makeInstance(top_cell, top_cell_str, nullptr);
       VerilogBindingTbl bindings(zero_net_name_, one_net_name_);
       for (VerilogNet *mod_port : *module->ports()) {
-        VerilogNetNameIterator *net_name_iter = mod_port->nameIterator(module, this);
-        while (net_name_iter->hasNext()) {
-          const std::string &net_name = net_name_iter->next();
-          Port *port = network_->findPort(top_cell, net_name);
-          if (port == nullptr)
-            // No port was made for this module port list entry.
-            linkWarn(2722, module->filename(), module->line(),
-                     "module {} port {} not found.", module->name(), net_name);
-          else {
-            Net *net = bindings.ensureNetBinding(net_name, top_instance, network_);
-            // Guard against repeated port name.
-            if (network_->findPin(top_instance, port) == nullptr) {
-              Pin *pin = network_->makePin(top_instance, port, nullptr);
-              network_->makeTerm(pin, net);
-            }
-          }
+        if (mod_port->isNamedPortRef()) {
+          Port *port = network_->findPort(top_cell, mod_port->name());
+          for (Port *port_bit : portBits(port))
+            makeTopPin(top_instance, port_bit,
+                       module->portNetName(network_->name(port_bit)), &bindings);
         }
-        delete net_name_iter;
+        else {
+          VerilogNetNameIterator *net_name_iter = mod_port->nameIterator(module, this);
+          while (net_name_iter->hasNext()) {
+            const std::string &net_name = net_name_iter->next();
+            Port *port = network_->findPort(top_cell, net_name);
+            if (port == nullptr)
+              // No port was made for this module port list entry.
+              linkWarn(2722, module->filename(), module->line(),
+                       "module {} port {} not found.", module->name(), net_name);
+            else
+              makeTopPin(top_instance, port, net_name, &bindings);
+          }
+          delete net_name_iter;
+        }
       }
       makeModuleInstBody(module, top_instance, &bindings, make_black_boxes);
       bool errors = reportLinkErrors();
@@ -1604,6 +1661,22 @@ VerilogReader::linkNetwork(std::string_view top_cell_name,
   else {
     report_->error(1391, "{} is not a verilog module.", top_cell_name);
     return nullptr;
+  }
+}
+
+void
+VerilogReader::makeTopPin(Instance *top_instance,
+                          Port *port,
+                          const std::string &net_name,
+                          VerilogBindingTbl *bindings)
+{
+  // Guard against repeated port name.
+  if (network_->findPin(top_instance, port) == nullptr) {
+    Net *net = net_name.empty()
+      ? nullptr
+      : bindings->ensureNetBinding(net_name, top_instance, network_);
+    Pin *pin = network_->makePin(top_instance, port, nullptr);
+    network_->makeTerm(pin, net);
   }
 }
 
@@ -1764,8 +1837,7 @@ VerilogReader::makeOrderedInstPins(Cell *cell,
   while (pin_iter != mod_pins->end() && port_iter->hasNext()) {
     VerilogNet *net = *pin_iter++;
     Port *port = port_iter->next();
-    // A bundle port from an explicit named module port (IEEE 1364-2005 A.1.4)
-    // has no pin index, so it cannot be connected.
+    // A bundle port has no pin index, so it cannot be connected.
     if (network_->isBundle(port)) {
       std::string inst_vname = instanceVerilogName(mod_inst->instanceName());
       linkError(2723, parent_module->filename(), mod_inst->line(),
@@ -1837,9 +1909,14 @@ VerilogReader::makeInstPin(Instance *inst,
     Pin *pin = network_->findPin(inst, port);
     if (net && pin) {
       network_->connect(inst, port, net);
-      std::string port_name = network_->name(port);
-      Net *child_net = bindings->ensureNetBinding(port_name, inst, network_);
-      network_->makeTerm(pin, child_net);
+      std::string child_net_name = network_->name(port);
+      VerilogModule *module = this->module(network_->cell(inst));
+      if (module)
+        child_net_name = module->portNetName(child_net_name);
+      if (!child_net_name.empty()) {
+        Net *child_net = bindings->ensureNetBinding(child_net_name, inst, network_);
+        network_->makeTerm(pin, child_net);
+      }
     }
   }
 }

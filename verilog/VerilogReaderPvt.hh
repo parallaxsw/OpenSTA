@@ -71,6 +71,10 @@ public:
   VerilogDcl *declaration(std::string_view net_name);
   VerilogStmtSeq *stmts() { return stmts_; }
   VerilogDclMap *declarationMap() { return &dcl_map_; }
+  void setPortNetName(const std::string &port_name,
+                      const std::string &net_name);
+  // Name of the net inside the module that is connected to a port bit.
+  std::string portNetName(const std::string &port_name) const;
   void parseDcl(VerilogDcl *dcl,
                 VerilogReader *reader);
 
@@ -85,6 +89,8 @@ private:
   VerilogNetSeq *ports_;
   VerilogStmtSeq *stmts_;
   VerilogDclMap dcl_map_;
+  // Port bit name to net name for .port_name(port_expression) ports.
+  std::map<std::string, std::string> port_net_names_;
   VerilogAttrStmtSeq *attr_stmts_;
 };
 
