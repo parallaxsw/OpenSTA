@@ -1,29 +1,25 @@
-Net n1
- Pin capacitance: 1.75-1.95
- Wire capacitance: 3.00
- Total capacitance: 4.75-4.95
- Number of drivers: 1
- Number of loads: 2
- Number of pins: 3
-
-Driver pins
- u1/Z output (BUF_X1)
-
-Load pins
- u2/A input (BUF_X1) 0.88-0.97
- u3/A input (BUF_X1) 0.88-0.97
-
-Net n1
- Pin capacitance: 0.88-0.97
- Wire capacitance: 3.00
- Total capacitance: 3.88-3.97
+Net r1q
+ Pin capacitance: 0.36-0.48
+ Wire capacitance: 13.40
+ Total capacitance: 13.76-13.88
  Number of drivers: 1
  Number of loads: 1
  Number of pins: 2
 
 Driver pins
- u1/Z output (BUF_X1)
+ r1/Q output (DFFHQx4_ASAP7_75t_R)
 
 Load pins
- u3/A input (BUF_X1) 0.88-0.97
+ u2/A input (AND2x2_ASAP7_75t_R) 0.36-0.48
+
+Net r1q
+ Pin capacitance: 0.00
+ Wire capacitance: 13.40
+ Total capacitance: 13.40
+ Number of drivers: 1
+ Number of loads: 0
+ Number of pins: 1
+
+Driver pins
+ r1/Q output (DFFHQx4_ASAP7_75t_R)
 
