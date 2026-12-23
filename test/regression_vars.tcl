@@ -217,6 +217,9 @@ record_public_tests {
   power_enable_flop
   power_pin_delete
   power_clock_gate_test_enable
+  power_default_activity1
+  power_default_activity2
+  power_default_activity3
   power_delay_change
   power_delete_clock
   power_highest_instances

@@ -311,6 +311,8 @@ private:
   PwrActivity global_activity_;
   // set_pin_activity -input
   PwrActivity input_activity_;
+  // False if input_activity_ is the default for the current clocks.
+  bool input_activity_set_{false};
   // set_pin_activity -input_ports -pins
   PwrActivityMap user_activity_map_;
   // Propagated activities.
