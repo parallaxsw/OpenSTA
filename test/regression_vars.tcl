@@ -158,6 +158,8 @@ record_public_tests {
   disconnect_mcp_pin
   dmp_two_pole_reduce
   equiv_cells_ff_latch
+  fanin_empty_list
+  fanout_empty_list
   genclk
   genclk_edges_invalid
   genclk_edges_redefine
