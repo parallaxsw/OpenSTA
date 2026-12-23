@@ -59,8 +59,13 @@ std::pair<float, bool>
 stringFloat(const std::string &str)
 {
   float value;
-  // OsX 15.xx and earlier clang do not support std::from_chars.
-#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+  // Keep the strtof fallback for macOS 15 (2024) and earlier.
+  // Apple libc++ makes the float overload available for macOS 26+ deployment
+  // targets even when it does not define __cpp_lib_to_chars.
+#if (defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L) \
+    || (defined(__APPLE__) \
+        && defined(_LIBCPP_AVAILABILITY_HAS_FROM_CHARS_FLOATING_POINT) \
+        && _LIBCPP_AVAILABILITY_HAS_FROM_CHARS_FLOATING_POINT)
   auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value);
   if (ec == std::errc()
       && *ptr == '\0')
@@ -83,25 +88,11 @@ stringLong(const std::string &str,
            int base)
 {
   int64_t value;
-#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
   auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value, base);
-
-  // Check for success and that we consumed the entire string
   if (ec == std::errc() && ptr == str.data() + str.size())
     return {value, true};
   else
     return {0LL, false};
-#else
-  char *ptr;
-  errno = 0;
-  // strtoll handles "long long" specifically
-  value = std::strtoll(str.data(), &ptr, base);
-
-  if (errno == ERANGE || *ptr != '\0' || ptr == str.data())
-    return {0LL, false};
-  else
-    return {value, true};
-#endif
 }
 
 void
