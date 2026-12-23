@@ -75,12 +75,11 @@ FuncExpr *
 LibExprReader::makeFuncExprPort(std::string &&port_name)
 {
   FuncExpr *expr = nullptr;
-  const std::string_view port_view(port_name);
-  LibertyPort *port = libertyReaderFindPort(cell_, port_view);
+  LibertyPort *port = libertyReaderFindPort(cell_, port_name);
   if (port)
     expr = FuncExpr::makePort(port);
   else
-    report_->warn(1130, "{} references unknown port {}.", error_msg_, port_view);
+    report_->warn(1130, "{} references unknown port {}.", error_msg_, port_name);
   return expr;
 }
 
