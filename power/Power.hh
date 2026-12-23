@@ -278,6 +278,8 @@ protected:
                         const Instance *inst);
   float evalBddDuty(DdNode *bdd,
                     const Instance *inst);
+  float findPortDuty(const Instance *inst,
+                     const LibertyPort *port);
   // Probability that a when condition is true. Output pins are replaced by
   // their functions so conditions such as "!A & Y" on an inverter are not
   // evaluated as if A and Y were independent.

@@ -1,0 +1,61 @@
+library (power_leakage_bus_when) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1nW";
+  capacitive_load_unit (1,ff);
+  pulling_resistance_unit : "1kohm";
+  nom_process : 1.0;
+  nom_temperature : 25.0;
+  nom_voltage : 1.1;
+
+  type (bus2) {
+    base_type : array;
+    data_type : bit;
+    bit_width : 2;
+    bit_from : 1;
+    bit_to : 0;
+  }
+
+  cell (BUF2) {
+    leakage_power () {
+      when : "!A & !EN";
+      value : 1.0;
+    }
+    leakage_power () {
+      when : "!A & EN";
+      value : 2.0;
+    }
+    leakage_power () {
+      when : "A & !EN";
+      value : 4.0;
+    }
+    leakage_power () {
+      when : "A & EN";
+      value : 8.0;
+    }
+    bus (A) {
+      bus_type : bus2;
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (EN) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    bus (Z) {
+      bus_type : bus2;
+      direction : output;
+      function : "A & EN";
+      timing () {
+        related_pin : "EN";
+        timing_sense : positive_unate;
+        cell_rise (scalar) { values ("0.05"); }
+        cell_fall (scalar) { values ("0.05"); }
+        rise_transition (scalar) { values ("0.02"); }
+        fall_transition (scalar) { values ("0.02"); }
+      }
+    }
+  }
+}

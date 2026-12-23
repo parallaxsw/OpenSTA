@@ -1853,9 +1853,10 @@ LibertyReader::readCellAttributes(LibertyCell *cell,
   }
 
   readScaleFactors(cell, cell_group);
+  // Make statetable internal ports before they are referenced by leakage groups.
+  readStatetable(cell, cell_group);
   readLeakageGrouops(cell, cell_group);
   readGeneratedClocks(cell, cell_group);
-  readStatetable(cell, cell_group);
   readModeDefs(cell, cell_group);
 }
 
