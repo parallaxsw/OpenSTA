@@ -159,6 +159,7 @@ record_public_tests {
   dmp_two_pole_reduce
   equiv_cells_ff_latch
   genclk
+  genclk_edges_invalid
   genclk_edges_redefine
   genclk_timing
   get_filter
@@ -199,6 +200,8 @@ record_public_tests {
   power_pin_delete
   power_clock_gate_test_enable
   power_delay_change
+  power_leakage_bus_when
+  power_leakage_statetable
   power_leakage_when_output
   power_slew_limit
   power_test_cell_port
@@ -233,6 +236,7 @@ record_public_tests {
   sim_incr_const_func_drvr
   slash_port_test
   source_path_spaces
+  spef_delete_instance
   spef_escaped_names
   sta_cmd_unknown
   suppress_msg
