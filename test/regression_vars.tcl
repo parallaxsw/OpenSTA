@@ -209,6 +209,7 @@ record_public_tests {
   power_pin_delete
   power_clock_gate_test_enable
   power_delay_change
+  power_highest_instances
   power_leakage_bus_when
   power_leakage_statetable
   power_leakage_when_output
