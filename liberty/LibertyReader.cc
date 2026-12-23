@@ -2809,19 +2809,19 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
         getAttrBool(invert_attr, invert, exists);
 
       auto [edges, edges_valid] = readGeneratedClockEdges(cell, gen_clk_group,
-                                                                name);
-      if (!edges_valid)
-        return;
-      FloatSeq edge_shifts = readGeneratedClockShifts(gen_clk_group);
-      cell->makeLibertyGenClk(name.c_str(),
-                              clock_pin.c_str(),
-                              master_pin.empty() ? nullptr : master_pin.c_str(),
-                              divided_by,
-                              multiplied_by,
-                              duty_cycle,
-                              invert,
-                              edges.empty() ? nullptr : &edges,
-                              edge_shifts.empty() ? nullptr : &edge_shifts);
+                                                          name);
+      if (edges_valid) {
+        FloatSeq edge_shifts = readGeneratedClockShifts(gen_clk_group);
+        cell->makeLibertyGenClk(name.c_str(),
+                                clock_pin.c_str(),
+                                master_pin.empty() ? nullptr : master_pin.c_str(),
+                                divided_by,
+                                multiplied_by,
+                                duty_cycle,
+                                invert,
+                                edges.empty() ? nullptr : &edges,
+                                edge_shifts.empty() ? nullptr : &edge_shifts);
+      }
     }
     else
       warn(1345, gen_clk_group, "generated_clock missing clock_pin.");
@@ -2836,18 +2836,20 @@ LibertyReader::readGeneratedClockEdges(const LibertyCell *cell,
                                        const std::string &name)
 {
   IntSeq edges;
+  bool valid = true;
   const LibertyComplexAttr *edges_attr = gen_clk_group->findComplexAttr("edges");
   if (edges_attr) {
     for (float value : readFloatSeq(edges_attr, 1.0F)) {
-      if (std::floor(value) != value) {
-        warn(1316, gen_clk_group, "cell {} generated_clock {} edges must be integers.",
-             cell->name(), name);
-        return {edges, false};
-      }
-      edges.push_back(value);
+      if (std::floor(value) == value)
+        edges.push_back(value);
+      else
+        valid = false;
     }
+    if (!valid)
+      warn(1316, gen_clk_group, "cell {} generated_clock {} edges must be integers.",
+           cell->name(), name);
   }
-  return {edges, true};
+  return {edges, valid};
 }
 
 FloatSeq
