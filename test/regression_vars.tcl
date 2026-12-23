@@ -159,6 +159,7 @@ record_public_tests {
   dmp_two_pole_reduce
   equiv_cells_ff_latch
   genclk
+  genclk_edges_invalid
   genclk_edges_redefine
   genclk_timing
   get_filter
