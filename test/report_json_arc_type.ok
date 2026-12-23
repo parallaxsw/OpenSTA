@@ -23,7 +23,7 @@
       "verilog_src": "",
       "pin": "r1/CLK",
       "net": "clk1",
-      "wire": true,
+      "arc_type": "wire",
       "arrival": 0.00e+00,
       "slew": 0.00e+00
     }
@@ -35,7 +35,7 @@
       "verilog_src": "",
       "pin": "r1/Q",
       "net": "r1q",
-      "wire": false,
+      "arc_type": "Reg Clk to Q",
       "arrival": 6.47e-11,
       "capacitance": 4.83e-16,
       "slew": 8.86e-12
@@ -46,7 +46,7 @@
       "verilog_src": "",
       "pin": "u2/A",
       "net": "r1q",
-      "wire": true,
+      "arc_type": "wire",
       "arrival": 6.47e-11,
       "slew": 8.86e-12
     },
@@ -56,7 +56,7 @@
       "verilog_src": "",
       "pin": "u2/Y",
       "net": "u2z",
-      "wire": false,
+      "arc_type": "combinational",
       "arrival": 8.30e-11,
       "capacitance": 5.59e-16,
       "slew": 8.12e-12
@@ -67,7 +67,7 @@
       "verilog_src": "",
       "pin": "r3/D",
       "net": "u2z",
-      "wire": true,
+      "arc_type": "wire",
       "arrival": 8.30e-11,
       "slew": 8.12e-12
     }
@@ -90,7 +90,7 @@
       "verilog_src": "",
       "pin": "r3/CLK",
       "net": "clk3",
-      "wire": true,
+      "arc_type": "wire",
       "arrival": 0.00e+00,
       "slew": 0.00e+00
     }

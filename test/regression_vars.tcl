@@ -228,7 +228,7 @@ record_public_tests {
   report_checks_summary_fields
   report_json1
   report_json2
-  report_json_wire
+  report_json_arc_type
   sdc_hpin_delete
   sdc_move_constraints
   sdc_move_hpin
