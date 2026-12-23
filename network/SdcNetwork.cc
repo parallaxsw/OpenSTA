@@ -44,6 +44,12 @@ NetworkNameAdapter::linkNetwork(std::string_view top_cell_name,
   return network_->linkNetwork(top_cell_name, make_black_boxes, report);
 }
 
+bool
+NetworkNameAdapter::isLinked() const
+{
+  return network_ && network_->isLinked();
+}
+
 Instance *
 NetworkNameAdapter::topInstance() const
 {

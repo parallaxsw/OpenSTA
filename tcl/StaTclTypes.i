@@ -33,24 +33,27 @@
 #include <cctype>
 #include <string>
 
-#include "Network.hh"
-#include "Liberty.hh"
-#include "FuncExpr.hh"
-#include "TimingArc.hh"
-#include "TimingRole.hh"
-#include "Graph.hh"
+#include "CircuitSim.hh"
 #include "Clock.hh"
-#include "Scene.hh"
-#include "Search.hh"
+#include "FuncExpr.hh"
+#include "Graph.hh"
+#include "Liberty.hh"
+#include "Network.hh"
 #include "Path.hh"
 #include "PathEnd.hh"
-#include "SearchClass.hh"
-#include "CircuitSim.hh"
 #include "Property.hh"
+#include "Report.hh"
+#include "Scene.hh"
+#include "Search.hh"
+#include "SearchClass.hh"
 #include "Sta.hh"
 #include "TclTypeHelpers.hh"
+#include "TimingArc.hh"
+#include "TimingRole.hh"
 
 namespace sta {
+
+// Errors in typemap functions should call SWIG_fail instead of throwing.
 
 typedef MinMaxAll MinMaxAllNull;
 
@@ -150,12 +153,26 @@ tclListSet(Tcl_Obj *const source,
     return SET_TYPE();
 }
 
+static const Network *
+tclLinkedNetwork(Tcl_Interp *interp)
+{
+  Sta *sta = Sta::sta();
+  const Network *network = sta->cmdNetwork();
+  if (network && network->isLinked())
+    return network;
+  if (!sta->report()->isSuppressed(1570)) {
+    const char *msg = "Error: 1570 No network has been linked.";
+    Tcl_SetObjResult(interp, Tcl_NewStringObj(msg, -1));
+  }
+  return nullptr;
+}
+
 template <class SET_TYPE, class OBJECT_TYPE>
 SET_TYPE *
-tclListNetworkSet(Tcl_Obj *const source,
-                  swig_type_info *swig_type,
-                  Tcl_Interp *interp,
-                  const Network *network)
+tclListNetworkSetPtr(Tcl_Obj *const source,
+                     swig_type_info *swig_type,
+                     Tcl_Interp *interp,
+                     const Network *network)
 {
   Tcl_Size argc;
   Tcl_Obj **argv;
@@ -176,10 +193,10 @@ tclListNetworkSet(Tcl_Obj *const source,
 
 template <class SET_TYPE, class OBJECT_TYPE>
 SET_TYPE
-tclListNetworkSet1(Tcl_Obj *const source,
-                   swig_type_info *swig_type,
-                   Tcl_Interp *interp,
-                   const Network *network)
+tclListNetworkSet(Tcl_Obj *const source,
+                  swig_type_info *swig_type,
+                  Tcl_Interp *interp,
+                  const Network *network)
 {
   Tcl_Size argc;
   Tcl_Obj **argv;
@@ -701,13 +718,17 @@ using namespace sta;
 }
 
 %typemap(in) PinSet {
-  Network *network = Sta::sta()->ensureLinked();
-  $1 = tclListNetworkSet1<PinSet, Pin>($input, SWIGTYPE_p_Pin, interp, network);
+  const Network *network = tclLinkedNetwork(interp);
+  if (!network)
+    SWIG_fail;
+  $1 = tclListNetworkSet<PinSet, Pin>($input, SWIGTYPE_p_Pin, interp, network);
 }
 
 %typemap(in) PinSet* {
-  Network *network = Sta::sta()->ensureLinked();
-  $1 = tclListNetworkSet<PinSet, Pin>($input, SWIGTYPE_p_Pin, interp, network);
+  const Network *network = tclLinkedNetwork(interp);
+  if (!network)
+    SWIG_fail;
+  $1 = tclListNetworkSetPtr<PinSet, Pin>($input, SWIGTYPE_p_Pin, interp, network);
 }
 
 %typemap(out) PinSet* {
@@ -742,9 +763,11 @@ using namespace sta;
 }
 
 %typemap(in) InstanceSet* {
-  Network *network = Sta::sta()->ensureLinked();
-  $1 = tclListNetworkSet<InstanceSet, Instance>($input, SWIGTYPE_p_Instance,
-                                                interp, network);
+  const Network *network = tclLinkedNetwork(interp);
+  if (!network)
+    SWIG_fail;
+  $1 = tclListNetworkSetPtr<InstanceSet, Instance>($input, SWIGTYPE_p_Instance,
+                                                   interp, network);
 }
 
 %typemap(out) InstanceSet {
@@ -752,8 +775,10 @@ using namespace sta;
 }
 
 %typemap(in) NetSet* {
-  Network *network = Sta::sta()->ensureLinked();
-  $1 = tclListNetworkSet<NetSet, Net>($input, SWIGTYPE_p_Net, interp, network);
+  const Network *network = tclLinkedNetwork(interp);
+  if (!network)
+    SWIG_fail;
+  $1 = tclListNetworkSetPtr<NetSet, Net>($input, SWIGTYPE_p_Net, interp, network);
 }
 
 %typemap(in) FloatSeq* {

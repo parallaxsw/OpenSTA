@@ -154,11 +154,16 @@ record_public_tests {
   disable_clock_gating_check_pin
   disable_clock_gating_check_port
   disable_clock_gating_check_sdc
+  disable_timing_hier_pin_reload
   disconnect_mcp_pin
   dmp_two_pole_reduce
   equiv_cells_ff_latch
+  fanin_empty_list
+  fanout_empty_list
   genclk
+  genclk_edges_invalid
   genclk_edges_redefine
+  genclk_fractional_edges
   genclk_timing
   get_filter
   get_is_buffer
@@ -185,6 +190,13 @@ record_public_tests {
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
+  net_edit_delay1
+  net_edit_delay2
+  net_edit_delay3
+  net_edit_delay4
+  net_edit_delay5
+  net_edit_delay6
+  noise_delay_settings
   non_seq_timing
   package_require
   path_group_names
@@ -197,12 +209,17 @@ record_public_tests {
   power_pin_delete
   power_clock_gate_test_enable
   power_delay_change
+  power_highest_instances
+  power_leakage_bus_when
+  power_leakage_statetable
   power_leakage_when_output
   power_slew_limit
+  power_test_cell_port
   prima3
   prima10
   prima_singular
   read_saif_null_instance
+  read_sdf_cond
   read_sdf_width
   read_spef_twice
   replace_cell_assigned_delay
@@ -229,6 +246,7 @@ record_public_tests {
   set_path_margin6
   sim_incr_const_func_drvr
   slash_port_test
+  spef_delete_instance
   spef_escaped_names
   sta_cmd_unknown
   suppress_msg
