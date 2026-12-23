@@ -1,0 +1,40 @@
+Net n1
+ Pin capacitance: 11.87-13.39
+ Wire capacitance: 2.00-2.00
+ Total capacitance: 13.87-15.39
+ Number of drivers: 1
+ Number of loads: 2
+ Number of pins: 3
+
+Driver pins
+ u1/Z output (BUF_X1)
+
+Load pins
+ u2/A input (BUF_X16) 11.00-12.41
+ u3/A input (BUF_X1) 0.88-0.97
+
+Net n1
+ Pin capacitance: 0.88-0.97
+ Wire capacitance: 2.00
+ Total capacitance: 2.88-2.97
+ Number of drivers: 1
+ Number of loads: 1
+ Number of pins: 2
+
+Driver pins
+ u1/Z output (BUF_X1)
+
+Load pins
+ u3/A input (BUF_X1) 0.88-0.97
+
+Net n1
+ Pin capacitance: 0.00
+ Wire capacitance: 2.00
+ Total capacitance: 2.00
+ Number of drivers: 1
+ Number of loads: 0
+ Number of pins: 1
+
+Driver pins
+ u1/Z output (BUF_X1)
+
