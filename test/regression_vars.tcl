@@ -298,14 +298,14 @@ set public_tests {
 }
 
 if { [file exists /dev/full] } {
-  lappend public_tests writer_close_error
+  lappend public_tests writer_error_on_close
 }
 # Ubuntu CI requires fault injection. Elsewhere strace may be absent or blocked.
 if { ([info exists env(STA_REQUIRE_STRACE)] && $env(STA_REQUIRE_STRACE))
      || ($tcl_platform(os) eq "Linux"
          && ![catch {exec strace -o /dev/null -P /dev/null -e trace=write \
                          -e inject=write:error=ENOSPC:when=1 true}]) } {
-  lappend public_tests writer_write_error
+  lappend public_tests writer_error_on_write writer_error_priority
 }
 record_public_tests $public_tests
 

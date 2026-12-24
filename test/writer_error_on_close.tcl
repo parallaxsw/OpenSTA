@@ -14,15 +14,9 @@ foreach {suffix cmd} {
   sdf    write_sdf
   sdf.gz {write_sdf -gzip}
 } {
-  set output [make_result_file writer_close_error.$suffix]
+  set output [make_result_file writer_error_on_close.$suffix]
   file link -symbolic $output /dev/full
-  set rc [catch {{*}$cmd $output} message]
+  puts [catch {{*}$cmd $output} message]
   file delete $output
-
-  set expected "Error: cannot write file $output: No space left on device."
-  if {$rc != 1 || $message ne $expected} {
-    puts "$cmd $suffix: expected catch=1 <$expected>, got catch=$rc <$message>"
-  } else {
-    puts "$cmd $suffix: reported disk full"
-  }
+  puts [string map [list $output [file tail $output]] $message]
 }
