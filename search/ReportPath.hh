@@ -543,6 +543,7 @@ protected:
   bool report_input_pin_;
   bool report_hier_pins_;
   bool report_net_;
+  bool report_arc_type_;
   bool no_split_{false};
   int digits_;
 

@@ -47,9 +47,9 @@ public:
   FloatSeq *edgeShifts() const { return edge_shifts_; }
 
 protected:
-  LibertyGenClk(const char *name,
-                const char *clock_pin,
-                const char *master_pin,
+  LibertyGenClk(std::string name,
+                std::string clock_pin,
+                std::string master_pin,
                 int divided_by,
                 int multiplied_by,
                 float duty_cycle,

@@ -46,6 +46,10 @@ namespace sta {
 // and Effective Capacitance", D. Garyfallou et al,
 // IEEE Transactions on Very Large Scale Integration (VLSI) Systems, March 2021
 
+// defined in DmpCeff.cc
+double
+expApprox(double x);
+
 ArcDelayCalc *
 makeCcsCeffDelayCalc(StaState *sta)
 {
@@ -402,7 +406,7 @@ rampElmoreV(double t,
             double &v,
             double &dv_dt)
 {
-  double exp_t = 1.0 - exp2(-t / elmore);
+  double exp_t = 1.0 - expApprox(-t / elmore);
   v = slew * (t - elmore * exp_t);
   // First derivative of loadVl dv/dt.
   dv_dt = slew * exp_t;
