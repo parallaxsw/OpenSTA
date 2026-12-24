@@ -577,9 +577,9 @@ public:
   OcvDerate *findOcvDerate(std::string_view derate_name);
 
   // Build helpers.
-  void makeLibertyGenClk(const char *name,
-                         const char *clock_pin,
-                         const char *master_pin,
+  void makeLibertyGenClk(std::string name,
+                         std::string clock_pin,
+                         std::string master_pin,
                          int divided_by,
                          int multiplied_by,
                          float duty_cycle,

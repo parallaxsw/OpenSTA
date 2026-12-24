@@ -173,7 +173,8 @@ LibertyLibrary::makeBusDcl(std::string_view name,
                            int to)
 {
   std::string key(name);
-  auto [it, inserted] = bus_dcls_.try_emplace(std::move(key), std::string(name), from, to);
+  auto [it, inserted] = bus_dcls_.try_emplace(std::move(key), std::string(name),
+                                              from, to);
   return &it->second;
 }
 
@@ -1427,9 +1428,9 @@ LibertyCell::hasTimingArcs(LibertyPort *port) const
 }
 
 void
-LibertyCell::makeLibertyGenClk(const char *name,
-                               const char *clock_pin,
-                               const char *master_pin,
+LibertyCell::makeLibertyGenClk(std::string name,
+                               std::string clock_pin,
+                               std::string master_pin,
                                int divided_by,
                                int multiplied_by,
                                float duty_cycle,
@@ -1443,9 +1444,9 @@ LibertyCell::makeLibertyGenClk(const char *name,
   FloatSeq *edge_shifts_copy = nullptr;
   if (edge_shifts)
     edge_shifts_copy = new FloatSeq(*edge_shifts);
-  LibertyGenClk *gen_clk = new LibertyGenClk(name,
-                                             clock_pin,
-                                             master_pin,
+  LibertyGenClk *gen_clk = new LibertyGenClk(std::move(name),
+                                             std::move(clock_pin),
+                                             std::move(master_pin),
                                              divided_by,
                                              multiplied_by,
                                              duty_cycle,

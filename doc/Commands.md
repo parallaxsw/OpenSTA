@@ -88,6 +88,8 @@ The `all_registers` command returns a list of  register instances or register pi
 
 Annotate wire delays on victim nets that have coupling capacitances to aggressor nets that switch simultaneosly. Adjacent aggressor nets that switch in the opposite direction push the waveform down and increase the maximum delay on the wire. Nets that switch in the same direction decrease the minimum delay on the wire. Aggressor nets with min/max timing windows that do not overlap the victim timing window are not annotated.
 
+Each call replaces the annotations made by earlier calls.
+
 Noise delays can be reported in timing reports with the -noise field.
 
 Use the read_spef -keep_capacitive_coupling option to retain coupling capacitors for noise analysis.
@@ -1718,7 +1720,7 @@ The `report_check_types` command reports the slack for each type of timing and d
     [<a href="#opt-report_checks-sort_by_slack">-sort_by_slack</a>]
     [<a href="#opt-report_checks-path_group">-path_group</a> group_name]
     [<a href="#opt-report_checks-format">-format</a> full|full_clock|full_clock_expanded|short|end|slack_only|summary|json]
-    [<a href="#opt-report_checks-fields">-fields</a> capacitance|slew|fanout|input_pin|net|src_attr|variation]
+    [<a href="#opt-report_checks-fields">-fields</a> capacitance|slew|fanout|input_pin|net|src_attr|variation|arc_type]
     [<a href="#opt-report_checks-digits">-digits</a> digits]
     [<a href="#opt-report_checks-no_line_splits">-no_line_splits</a>]
     [&gt; filename]
@@ -1803,10 +1805,10 @@ See `set_false_path` for a description of allowed from_list, through_list and to
   - `full_clock_expanded`: Report path start and end points, the path, and the source and target clock paths. If the clock is generated and propagated, the path from the clock source pin is also reported.
   - `short`: Report only path start and end points.
   - `summary`: Report only path ends with delay. See `-fields` for additional columns.
-  - `json`: Report in json format. `-fields` is ignored.
+  - `json`: Report in json format. `-fields` is ignored except for `arc_type`.
 
 `-fields` {: #opt-report_checks-fields }
-: List of capacitance|slew|input_pins|hierarchical_pins|net|fanout|src_attr|variation. With `-format summary`, capacitance, slew, fanout and src_attr are each reported in a startpoint and an endpoint column; the other fields are ignored. Capacitance and fanout are only reported for driver pins.
+: List of capacitance|slew|input_pins|hierarchical_pins|net|fanout|src_attr|variation|arc_type. With `-format summary`, capacitance, slew, fanout and src_attr are each reported in a startpoint and an endpoint column; the other fields are ignored. Capacitance and fanout are only reported for driver pins. `arc_type` applies to `-format json` only; it reports the type of the timing arc to each path point, such as wire or combinational.
 
 `-digits` {: #opt-report_checks-digits }
 : Number of digits to print after the decimal point. The default value is the variable sta_report_default_digits.
@@ -2009,7 +2011,7 @@ Report the connections and capacitance of a net.
     [<a href="#opt-report_noise_delays-min_coupling_ratio">-min_coupling_ratio</a> coupling_ratio]
     [<a href="#opt-report_noise_delays-digits">-digits</a> digits]</code></pre>
 
-Report noise delays on nets. Use -net to report noise delays on a net. Use -max_coiunt to see the top max_count noise delays in the design.
+Report noise delays on nets. Use -net to report noise delays on a net. Use -max_count to see the top max_count noise delays in the design. Annotations made by annotate_noise_delays are removed if -net is used or if they do not cover the scene, -min/-max and coupling ratios of the report.
 
 ### Options
 

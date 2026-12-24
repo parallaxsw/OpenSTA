@@ -124,7 +124,10 @@ simple_attr:
 
 complex_attr:
 	KEYWORD '(' ')' semi_opt
-	{ $$ = reader->makeComplexAttr(std::move($1), nullptr, loc_line(@1)); }
+	{ $$ = reader->makeComplexAttr(std::move($1),
+				       new sta::LibertyAttrValueSeq,
+				       loc_line(@1));
+	}
 |	KEYWORD '(' attr_values ')' semi_opt
 	{ $$ = reader->makeComplexAttr(std::move($1), $3, loc_line(@1)); }
 	;

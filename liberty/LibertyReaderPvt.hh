@@ -32,6 +32,7 @@
 #include <string_view>
 #include <vector>
 #include <unordered_map>
+#include <utility>
 
 #include "StringUtil.hh"
 #include "MinMax.hh"
@@ -374,8 +375,17 @@ protected:
                            const LibertyGroup *cell_group);
   void readGeneratedClock(LibertyCell *cell,
                           const LibertyGroup *gen_clk_group);
-  IntSeq readGeneratedClockEdges(const LibertyGroup *gen_clk_group);
+  // Return edges, valid.
+  std::pair<IntSeq, bool>
+  readGeneratedClockEdges(const LibertyCell *cell,
+                          const LibertyGroup *gen_clk_group,
+                          const std::string &name);
   FloatSeq readGeneratedClockShifts(const LibertyGroup *gen_clk_group);
+  bool checkGeneratedClockEdges(const LibertyCell *cell,
+                                const LibertyGroup *gen_clk_group,
+                                const std::string &name,
+                                const IntSeq &edges,
+                                const FloatSeq &edge_shifts);
 
   void readCellAttributes(LibertyCell *cell,
                           const LibertyGroup *cell_group);

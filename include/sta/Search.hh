@@ -419,6 +419,9 @@ protected:
   void deleteTags();
   void deleteTagsPrev();
   void deleteUnusedTagGroups();
+  void arrivalInvalidGenclk(const Vertex *vertex);
+  void ensureGenclkInsertionDelays();
+  void arrivalInvalidQueue(Vertex *vertex);
   void seedInvalidArrivals();
   void seedArrivals();
   void findClockVertices(VertexSet &vertices);
@@ -596,6 +599,8 @@ protected:
   bool arrivals_exist_{false};
   // Arrivals at start points have been initialized.
   bool arrivals_seeded_{false};
+  // Set by incremental edits, including parallel delay calculation.
+  std::atomic<bool> genclk_arrivals_invalid_{false};
   // Vertices with invalid arrival times to update and search from.
   VertexSet invalid_arrivals_;
   std::mutex invalid_arrivals_lock_;

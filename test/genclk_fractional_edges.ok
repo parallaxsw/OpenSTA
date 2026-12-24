@@ -1,0 +1,5 @@
+Warning 1316: genclk_fractional_edges.lib line 22, cell GEN_FRACTION generated_clock gen_fraction edges must be integers.
+Clock                   Period          Waveform
+----------------------------------------------------
+clk                      10.00        0.00      5.00
+u_three/CLK_OUT          20.00        0.00     10.00 (generated)
