@@ -1,5 +1,5 @@
 # Explicit named header ports are known by the port name, not the signal name.
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog verilog_port_bundle_bus.v
 link_design top
 report_object_names [get_ports *]
