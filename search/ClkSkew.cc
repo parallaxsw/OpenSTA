@@ -175,8 +175,10 @@ ClkSkews::findClkSkew(ConstClockSeq &clks,
                       const SceneSeq &scenes,
                       bool include_internal_latency)
 {
-  if (scenes == scenes_ && include_internal_latency == include_internal_latency_
-      && clks == clks_ && !skews_.empty())
+  if (scenes == scenes_
+      && include_internal_latency == include_internal_latency_
+      && clks == clks_
+      && !skews_.empty())
     return;
 
   skews_.clear();

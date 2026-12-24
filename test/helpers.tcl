@@ -36,6 +36,12 @@ proc make_result_file { filename } {
   return [file join $result_dir $filename]
 }
 
+proc make_result_dir { dirname } {
+  set dir [make_result_file $dirname]
+  file mkdir $dir
+  return $dir
+}
+
 proc sort_objects { objects } {
   return [sta::sort_by_full_name $objects]
 }

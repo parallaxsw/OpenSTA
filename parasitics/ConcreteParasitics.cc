@@ -722,6 +722,7 @@ ConcreteParasiticNetwork::disconnectPin(const Pin *pin,
     // Make a subnode to replace the pin node.
     ConcreteParasiticNode *subnode = ensureParasiticNode(net,max_node_id_+1,
                                                          network);
+    subnode->incrCapacitance(node->capacitance());
     // Hand over the devices.
     for (ParasiticResistor *resistor : resistors_) {
       ConcreteParasiticResistor *cresistor =

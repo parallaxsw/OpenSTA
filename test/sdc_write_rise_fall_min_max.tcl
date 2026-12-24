@@ -2,7 +2,7 @@
 # Four values present, rise != fall and min != max, wrote nothing before.
 source helpers.tcl
 
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog ../examples/example1.v
 link_design top
 

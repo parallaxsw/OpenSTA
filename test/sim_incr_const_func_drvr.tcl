@@ -1,6 +1,6 @@
 # Incremental constant propagation from a newly inserted constant-function
 # driver (tie cell) to a load connected in a later incremental update.
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog sim_incr_const_func_drvr.v
 link_design top
 create_clock -name clk -period 10 [get_ports clk]

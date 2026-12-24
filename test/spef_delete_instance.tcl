@@ -1,5 +1,5 @@
 # delete_instance removes the deleted pins from the parasitics read with read_spef.
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog spef_delete_instance.v
 link_design top
 read_spef spef_delete_instance.spef
