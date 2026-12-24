@@ -142,6 +142,9 @@ record_example_tests {
 
 record_public_tests {
   bidirect_pad_fanout
+  clk_skew_update1
+  clk_skew_update2
+  clk_skew_update3
   clock_delete_inst
   dcalc_cond_disabled_slew
   dcalc_incr_annotated_load_slew
@@ -158,9 +161,12 @@ record_public_tests {
   disconnect_mcp_pin
   dmp_two_pole_reduce
   equiv_cells_ff_latch
+  fanin_empty_list
+  fanout_empty_list
   genclk
   genclk_edges_invalid
   genclk_edges_redefine
+  genclk_fractional_edges
   genclk_timing
   get_filter
   get_is_buffer
@@ -178,6 +184,8 @@ record_public_tests {
   liberty_arcs_one2one_2
   liberty_backslash_eol
   liberty_ccsn
+  liberty_empty_complex_attr
+  liberty_empty_define
   liberty_float_as_str
   liberty_latch3
   liberty_write_escaped_names
@@ -187,6 +195,12 @@ record_public_tests {
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
+  net_edit_delay1
+  net_edit_delay2
+  net_edit_delay3
+  net_edit_delay4
+  net_edit_delay5
+  net_edit_delay6
   noise_delay_settings
   non_seq_timing
   package_require
@@ -200,6 +214,7 @@ record_public_tests {
   power_pin_delete
   power_clock_gate_test_enable
   power_delay_change
+  power_highest_instances
   power_leakage_bus_when
   power_leakage_statetable
   power_leakage_when_output
@@ -218,6 +233,7 @@ record_public_tests {
   report_checks_summary_fields
   report_json1
   report_json2
+  report_json_arc_type
   sdc_hpin_delete
   sdc_move_constraints
   sdc_move_hpin
@@ -238,6 +254,7 @@ record_public_tests {
   source_path_spaces
   spef_delete_instance
   spef_escaped_names
+  spef_disconnect_pin
   sta_cmd_unknown
   suppress_msg
   swig_seq_double_free
@@ -270,6 +287,8 @@ record_public_tests {
   write_timing_model7
   write_timing_model8
   write_timing_model9
+  write_timing_model_port_bundle
+  write_timing_model_port_bundle_scalar
 }
 
 define_test_group fast [group_tests all]

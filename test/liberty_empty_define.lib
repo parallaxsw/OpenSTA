@@ -1,0 +1,19 @@
+library (liberty_empty_define) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  capacitive_load_unit (1,ff);
+  pulling_resistance_unit : "1kohm";
+  define ();
+  cell (BUF) {
+    pin (A) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (Z) {
+      direction : output;
+      function : "A";
+    }
+  }
+}
