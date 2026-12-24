@@ -253,6 +253,7 @@ record_public_tests {
   slash_port_test
   spef_delete_instance
   spef_escaped_names
+  spef_disconnect_pin
   sta_cmd_unknown
   suppress_msg
   swig_seq_double_free
@@ -289,6 +290,8 @@ record_public_tests {
   write_timing_model7
   write_timing_model8
   write_timing_model9
+  write_timing_model_port_bundle
+  write_timing_model_port_bundle_scalar
 }
 
 define_test_group fast [group_tests all]

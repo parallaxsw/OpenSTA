@@ -601,7 +601,7 @@ VerilogReader::makeModuleInst(std::string_view module_vname,
       std::string_view net_name = vpin->netName();
       Port *port = network_->findPort(cell, port_name);
       LibertyPort *lport = network_->libertyPort(port);
-      if (lport->isBus()) {
+      if (lport->hasMembers()) {
         LibertyPortMemberIterator member_iter(lport);
         lport = member_iter.next();
       }
