@@ -1,7 +1,6 @@
-# Instance of a timing model with a one-member bundle port from a named
-# scalar port in the module header
+# Instance of a timing model with a named scalar port in the module header
 source "helpers.tcl"
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog write_timing_model_port_bundle_scalar.v
 link_design top
 create_clock -name clk -period 10 [get_ports clk]
