@@ -47,7 +47,6 @@
 #include "LibertyClass.hh"
 #include "Network.hh"
 #include "NetworkClass.hh"
-#include "Parasitics.hh"
 #include "Path.hh"
 #include "PathEnd.hh"
 #include "PortDirection.hh"
@@ -217,7 +216,8 @@ MakeTimingModel::makePorts()
         Port *bit_port = member_iter->next();
         Pin *pin = network_->findPin(top_inst, bit_port);
         LibertyPort *lib_bit_port = modelPort(pin);
-        lib_bit_port->setCapacitance(portLoadCap(pin));
+        float load_cap = graph_delay_calc_->loadCap(pin, scene_, min_max_);
+        lib_bit_port->setCapacitance(load_cap);
         setPortLimits(pin, lib_bit_port);
       }
       delete member_iter;
@@ -238,42 +238,12 @@ MakeTimingModel::makePorts()
       LibertyPort *lib_port = lib_builder_->makePort(cell_, port_name);
       lib_port->setDirection(network_->direction(port));
       Pin *pin = network_->findPin(top_inst, port);
-      lib_port->setCapacitance(portLoadCap(pin));
+      float load_cap = graph_delay_calc_->loadCap(pin, scene_, min_max_);
+      lib_port->setCapacitance(load_cap);
       setPortLimits(pin, lib_port);
     }
   }
   delete port_iter;
-}
-
-// Ports connected to the same nets are connected to the same pins.
-PortNets
-MakeTimingModel::portNets(const Pin *pin) const
-{
-  Term *term = network_->term(pin);
-  return PortNets(network_->net(pin), term ? network_->net(term) : nullptr);
-}
-
-// Without parasitics, a wireload, a net wire cap or a second driver the
-// load on a port only depends on the pins it is connected to.
-float
-MakeTimingModel::portLoadCap(const Pin *pin)
-{
-  Parasitics *parasitics = scene_->parasitics(min_max_);
-  if ((parasitics == nullptr || !parasitics->haveParasitics())
-      && sdc_->wireload(min_max_) == nullptr
-      && !sdc_->drvrPinHasWireCap(pin)) {
-    PortNets nets = portNets(pin);
-    const Net *net = nets.first ? nets.first : nets.second;
-    if (net && network_->drivers(net)->size() <= 1) {
-      auto itr = port_load_caps_.find(nets);
-      if (itr == port_load_caps_.end()) {
-        float load_cap = graph_delay_calc_->loadCap(pin, scene_, min_max_);
-        itr = port_load_caps_.emplace(nets, load_cap).first;
-      }
-      return itr->second;
-    }
-  }
-  return graph_delay_calc_->loadCap(pin, scene_, min_max_);
 }
 
 // Find port max_cap/max_slew limits.
@@ -281,31 +251,15 @@ void
 MakeTimingModel::setPortLimits(const Pin *pin,
                                LibertyPort *lib_port)
 {
-  PortNets nets = portNets(pin);
-  PortLimits limits;
-  if (nets.first || nets.second) {
-    auto itr = port_limits_.find(nets);
-    if (itr == port_limits_.end())
-      itr = port_limits_.emplace(nets, findPortLimits(pin)).first;
-    limits = itr->second;
-  }
-  else
-    limits = findPortLimits(pin);
-  if (limits.slew_exists)
-    lib_port->setSlewLimit(limits.slew_limit, min_max_);
-  if (limits.cap_exists && network_->direction(pin)->isAnyOutput())
-    lib_port->setCapacitanceLimit(limits.cap_limit, min_max_);
-}
-
-PortLimits
-MakeTimingModel::findPortLimits(const Pin *pin)
-{
-  PortLimits limits{std::numeric_limits<float>::max(), false,
-                    std::numeric_limits<float>::max(), false};
+  const PortDirection *dir = network_->direction(pin);
+  float slew_limit = std::numeric_limits<float>::max();
+  float cap_limit = std::numeric_limits<float>::max();
+  bool slew_exists = false;
+  bool cap_exists = false;
   PinConnectedPinIterator *pin_iter = network_->connectedPinIterator(pin);
   while (pin_iter->hasNext()) {
-    const Pin *connected_pin = pin_iter->next();
-    const LibertyPort *port = network_->libertyPort(connected_pin);
+    const Pin *pin = pin_iter->next();
+    const LibertyPort *port = network_->libertyPort(pin);
     if (port) {
       const LibertyLibrary *lib = port->libertyCell()->libertyLibrary();
       float limit;
@@ -313,22 +267,27 @@ MakeTimingModel::findPortLimits(const Pin *pin)
       port->slewLimit(min_max_, limit, exists);
       if (!exists)
         lib->defaultMaxSlew(limit, exists);
-      if (exists && limit < limits.slew_limit) {
-        limits.slew_limit = limit;
-        limits.slew_exists = true;
+      if (exists && limit < slew_limit) {
+        slew_limit = limit;
+        slew_exists = true;
       }
 
-      port->capacitanceLimit(min_max_, limit, exists);
-      if (!exists)
-        lib->defaultMaxCapacitance(limit, exists);
-      if (exists && limit < limits.cap_limit) {
-        limits.cap_limit = limit;
-        limits.cap_exists = true;
+      if (dir->isAnyOutput()) {
+        port->capacitanceLimit(min_max_, limit, exists);
+        if (!exists)
+          lib->defaultMaxCapacitance(limit, exists);
+        if (exists && limit < cap_limit) {
+          cap_limit = limit;
+          cap_exists = true;
+        }
       }
     }
   }
   delete pin_iter;
-  return limits;
+  if (slew_exists)
+    lib_port->setSlewLimit(slew_limit, min_max_);
+  if (cap_exists)
+    lib_port->setCapacitanceLimit(cap_limit, min_max_);
 }
 
 void
@@ -778,7 +737,9 @@ MakeTimingModel::makeGateModelTable(const Pin *output_pin,
             GateTableModel *drvr_gate_model =
                 drvr_arc->gateTableModel(scene_, min_max_);
             if (drvr_gate_model) {
-              float output_load_cap = portLoadCap(output_pin);
+              float output_load_cap = graph_delay_calc_->loadCap(output_pin,
+                                                                 scene_,
+                                                                 min_max_);
               float drvr_self_delay, drvr_self_slew;
               drvr_gate_model->gateDelay(pvt, in_slew1, output_load_cap,
                                          drvr_self_delay, drvr_self_slew);

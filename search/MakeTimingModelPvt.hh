@@ -27,7 +27,6 @@
 #include <map>
 #include <string>
 #include <string_view>
-#include <utility>
 
 #include "Delay.hh"
 #include "LibertyClass.hh"
@@ -56,17 +55,6 @@ public:
 
 using ClockEdgeDelays = std::map<const ClockEdge*, RiseFallMinMax>;
 using OutputPinDelays = std::map<const Pin *, OutputDelays>;
-// The net above a port pin and the net below its terminal.
-using PortNets = std::pair<const Net*, const Net*>;
-
-class PortLimits
-{
-public:
-  float slew_limit;
-  bool slew_exists;
-  float cap_limit;
-  bool cap_exists;
-};
 
 class MakeTimingModel : public StaState
 {
@@ -84,11 +72,8 @@ private:
   void makeCell();
   float findArea();
   void makePorts();
-  float portLoadCap(const Pin *pin);
   void setPortLimits(const Pin *pin,
                      LibertyPort *lib_port);
-  PortLimits findPortLimits(const Pin *pin);
-  PortNets portNets(const Pin *pin) const;
   void checkClock(Clock *clk);
   void findTimingFromInputs();
   void findTimingFromInput(Port *input_port);
@@ -137,9 +122,6 @@ private:
   // Output driver table model template to model template.
   std::map<const TableTemplate*, TableTemplate*> template_map_;
   int tbl_template_index_{1};
-  // Port loads and limits by the nets the ports are connected to.
-  std::map<PortNets, float> port_load_caps_;
-  std::map<PortNets, PortLimits> port_limits_;
   Sdc *sdc_;
   Sdc *sdc_backup_{nullptr};
   Sta *sta_;
