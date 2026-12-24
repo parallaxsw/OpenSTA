@@ -1,7 +1,7 @@
 # Swapping the driver of a hierarchical net updates the drivers of every
 # net connected to it, so later load edits rebuild the new driver's model.
 source helpers.tcl
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog spef_swap_hier_drvr.v
 link_design top
 read_spef spef_swap_hier_drvr.spef

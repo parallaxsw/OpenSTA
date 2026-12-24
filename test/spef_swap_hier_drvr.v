@@ -12,7 +12,7 @@ module top (in);
   wire n1, n2;
 
   BUF_X1 d1 (.A(in), .Z(n1));
-  BUF_X4 d2 (.A(in));
+  BUF_X16 d2 (.A(in));
   sub s (.a(n1), .b(n2));
   BUF_X1 u1 (.A(n1));
   BUF_X1 u2 (.A(n2));

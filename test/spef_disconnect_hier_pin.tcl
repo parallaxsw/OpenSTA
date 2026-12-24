@@ -1,7 +1,7 @@
 # disconnect_pin on a load inside a hierarchical instance after read_spef
 # deletes the reduced parasitics of the driver on the highest net.
 source helpers.tcl
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog spef_disconnect_hier_pin.v
 link_design top
 read_spef spef_disconnect_hier_pin.spef
