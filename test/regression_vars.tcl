@@ -192,6 +192,7 @@ record_public_tests {
   liberty_malformed_ports
   liberty_retain
   liberty_retention_cell
+  liberty_write_recovery_removal
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
