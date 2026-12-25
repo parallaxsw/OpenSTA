@@ -2070,11 +2070,11 @@ Power::findActivity(const Pin *pin)
     PwrActivity *activity = findKeyValuePtr(activity_map_, pin);
     if (activity && activity->origin() != PwrActivityOrigin::unknown)
       return *activity;
-    PwrActivity *measured = findKeyValuePtr(user_activity_map_, pin);
-    if (measured
-        && (measured->origin() == PwrActivityOrigin::vcd
-            || measured->origin() == PwrActivityOrigin::saif))
-      return *measured;
+    PwrActivity *annotated = findKeyValuePtr(user_activity_map_, pin);
+    if (annotated
+        && (annotated->origin() == PwrActivityOrigin::vcd
+            || annotated->origin() == PwrActivityOrigin::saif))
+      return *annotated;
     const Clock *clk = findClk(pin);
     if (clk) {
       float duty = clockDuty(clk);
