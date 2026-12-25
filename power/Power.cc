@@ -1360,9 +1360,10 @@ Power::seedClkGateOutputActivities(const Instance *inst,
   delete pin_iter;
 }
 
-// Outputs of cells without a liberty function or sequential model (memories,
-// macros, statetable cells) are never reached by propagation. Seed them like
-// primary inputs, using any annotated (vcd/saif/user) activity.
+// Outputs without a liberty function (memories, macros, statetable cells,
+// non-functional outputs of registers) are never set by propagation. Seed
+// them like primary inputs, using any annotated (vcd/saif/user) activity.
+// Gated clock outputs are found from the clock gate pins instead.
 void
 Power::seedFuncLessOutputActivities(BfsFwdIterator &bfs)
 {
@@ -1371,17 +1372,27 @@ Power::seedFuncLessOutputActivities(BfsFwdIterator &bfs)
   while (inst_iter->hasNext()) {
     Instance *inst = inst_iter->next();
     LibertyCell *cell = network_->libertyCell(inst);
-    if (cell && cell->sequentials().empty() && cell->testCell() == nullptr
-        && !cell->isClockGate()) {
+    if (cell) {
+      LibertyCell *test_cell = cell->sequentials().empty() ? cell->testCell() : nullptr;
       InstancePinIterator *pin_iter = network_->pinIterator(inst);
       while (pin_iter->hasNext()) {
         const Pin *pin = pin_iter->next();
         LibertyPort *port = network_->libertyPort(pin);
-        Vertex *vertex = graph_->pinDrvrVertex(pin);
-        if (port && port->direction()->isAnyOutput() && port->function() == nullptr
-            && vertex && !mode->clkNetwork()->isClock(pin)) {
-          setActivity(pin, hasUserActivity(pin) ? userActivity(pin) : input_activity_);
-          bfs.enqueueAdjacentVertices(vertex, mode);
+        if (port
+            && port->direction()->isAnyOutput()
+            && port->function() == nullptr
+            && !port->isClockGateOut()) {
+          LibertyPort *test_port = test_cell
+            ? test_cell->findLibertyPort(port->name())
+            : nullptr;
+          Vertex *vertex = graph_->pinDrvrVertex(pin);
+          if ((test_port == nullptr || test_port->function() == nullptr)
+              && vertex
+              && !mode->clkNetwork()->isClock(pin)) {
+            setActivity(pin, hasUserActivity(pin) ? userActivity(pin)
+                                                  : input_activity_);
+            bfs.enqueueAdjacentVertices(vertex, mode);
+          }
         }
       }
       delete pin_iter;
