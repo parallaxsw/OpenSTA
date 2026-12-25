@@ -219,6 +219,7 @@ record_public_tests {
   power_leakage_bus_when
   power_leakage_statetable
   power_leakage_when_output
+  power_measured_clock
   power_slew_limit
   power_test_cell_port
   power_unannotated_output
