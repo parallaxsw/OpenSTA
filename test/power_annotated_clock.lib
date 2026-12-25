@@ -1,4 +1,4 @@
-library (power_measured_clock) {
+library (power_annotated_clock) {
   delay_model : table_lookup;
   time_unit : "1ns";
   voltage_unit : "1V";
