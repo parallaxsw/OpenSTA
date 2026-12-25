@@ -1,0 +1,8 @@
+worst slack max 9.90
+Clock clk
+   1.02 source latency r1/CK ^
+  -1.04 target latency r2/CK ^
+   0.00 CRPR
+--------------
+  -0.02 setup skew
+

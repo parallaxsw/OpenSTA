@@ -1,6 +1,6 @@
 # set_multicycle_path -through with long multi-line pin name lists
 source helpers.tcl
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog ../examples/example1.v
 link_design top
 create_clock -name clk -period 10 {clk1 clk2 clk3}

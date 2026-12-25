@@ -99,11 +99,14 @@ sourceTclFile(const char *filename,
               bool verbose,
               Tcl_Interp *interp)
 {
-  std::string cmd = sta::format("sta::include_file {} {} {}",
-                                filename,
-                                echo ? "1" : "0",
-                                verbose ? "1" : "0");
-  int code = Tcl_Eval(interp, cmd.c_str());
+  Tcl_Obj *cmd_words[] = {Tcl_NewStringObj("sta::include_file", -1),
+                          Tcl_NewStringObj(filename, -1),
+                          Tcl_NewBooleanObj(echo),
+                          Tcl_NewBooleanObj(verbose)};
+  Tcl_Obj *cmd = Tcl_NewListObj(4, cmd_words);
+  Tcl_IncrRefCount(cmd);
+  int code = Tcl_EvalObjEx(interp, cmd, 0);
+  Tcl_DecrRefCount(cmd);
   const char *result = Tcl_GetStringResult(interp);
   if (result[0] != '\0') {
     printf("%s\n", result);
