@@ -209,6 +209,7 @@ record_public_tests {
   path_group_names
   port_delay_delete_inst
   port_delay_hier_pin
+  power_internal_when_flop
   power_network_changed
   power_json
   power_activity_cases
