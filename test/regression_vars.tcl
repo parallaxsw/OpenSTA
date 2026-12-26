@@ -168,6 +168,7 @@ record_public_tests {
   genclk_edges_redefine
   genclk_fractional_edges
   genclk_timing
+  get_cells_filter_liberty_cell
   get_filter
   get_is_buffer
   get_is_memory

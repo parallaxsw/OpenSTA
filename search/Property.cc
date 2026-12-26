@@ -572,9 +572,9 @@ PropertyValue::to_string(const Network *network) const
   case Type::liberty_library:
     return liberty_library_->name();
   case Type::liberty_cell:
-    return liberty_cell_->name();
+    return liberty_cell_ ? liberty_cell_->name() : "";
   case Type::liberty_port:
-    return liberty_port_->name();
+    return liberty_port_ ? liberty_port_->name() : "";
   case Type::library:
     return std::string(network->name(library_));
   case Type::cell:
