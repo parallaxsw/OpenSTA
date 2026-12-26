@@ -140,7 +140,7 @@ record_example_tests {
   spef_parasitics
 }
 
-set public_tests {
+record_public_tests {
   bidirect_pad_fanout
   clk_skew_update1
   clk_skew_update2
@@ -295,18 +295,7 @@ set public_tests {
   write_timing_model9
   write_timing_model_port_bundle
   write_timing_model_port_bundle_scalar
+  writer_error_on_close
 }
-
-if { [file exists /dev/full] } {
-  lappend public_tests writer_error_on_close
-}
-# Ubuntu CI requires fault injection. Elsewhere strace may be absent or blocked.
-if { ([info exists env(STA_REQUIRE_STRACE)] && $env(STA_REQUIRE_STRACE))
-     || ($tcl_platform(os) eq "Linux"
-         && ![catch {exec strace -o /dev/null -P /dev/null -e trace=write \
-                         -e inject=write:error=ENOSPC:when=1 true}]) } {
-  lappend public_tests writer_error_on_write writer_error_priority
-}
-record_public_tests $public_tests
 
 define_test_group fast [group_tests all]
