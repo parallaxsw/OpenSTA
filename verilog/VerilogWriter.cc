@@ -75,6 +75,8 @@ protected:
                           bool &first_member);
   void writeAssigns(const Instance *inst);
   void checkInputAliases(const Instance *inst);
+  void checkNetNames(const Instance *inst);
+  bool isConnected(const Net *net);
 
   int findUnconnectedNetCount(const Instance *inst);
   int findChildNCcount(const Instance *child);
@@ -121,8 +123,11 @@ VerilogWriter::writeModules()
 {
   InstanceSeq hier_childrenn = findHierChildren();
   checkInputAliases(network_->topInstance());
-  for (const Instance *child : hier_childrenn)
+  checkNetNames(network_->topInstance());
+  for (const Instance *child : hier_childrenn) {
     checkInputAliases(child);
+    checkNetNames(child);
+  }
   bool gzip = std::string_view(filename_).ends_with(".gz");
   stream_ = gzopen(filename_, gzip ? "wb" : "wT");
   if (!stream_)
@@ -491,6 +496,53 @@ VerilogWriter::checkInputAliases(const Instance *inst)
       }
     }
   }
+}
+
+// A net with the same name as a port it is not connected to would be
+// written as the port.
+void
+VerilogWriter::checkNetNames(const Instance *inst)
+{
+  const Cell *cell = network_->cell(inst);
+  std::unique_ptr<NetIterator> net_iter(network_->netIterator(inst));
+  while (net_iter->hasNext()) {
+    const Net *net = net_iter->next();
+    std::string net_name = network_->name(net);
+    const Port *port = network_->findPort(cell, net_name);
+    bool conflict = false;
+    if (port) {
+      const Pin *pin = network_->findPin(inst, port);
+      const Term *term = pin ? network_->term(pin) : nullptr;
+      conflict = network_->hasMembers(port)
+        || (term && network_->net(term) != net);
+    }
+    else {
+      bool is_bus;
+      std::string bus_name;
+      int index;
+      parseBusName(net_name, '[', ']', network_->pathEscape(),
+                   is_bus, bus_name, index);
+      conflict = is_bus && network_->findPort(cell, bus_name);
+    }
+    if (conflict && isConnected(net))
+      network_->report()->error(2750,
+        "cannot write Verilog: net {} has the same name as a port it is not connected to",
+        net_name);
+  }
+}
+
+bool
+VerilogWriter::isConnected(const Net *net)
+{
+  std::unique_ptr<NetPinIterator> pin_iter(network_->pinIterator(net));
+  bool connected = pin_iter->hasNext();
+  std::unique_ptr<NetTermIterator> term_iter(network_->termIterator(net));
+  while (!connected && term_iter->hasNext()) {
+    // connect_pin of a top level port leaves the term on the previous net.
+    const Term *term = term_iter->next();
+    connected = network_->term(network_->pin(term)) == term;
+  }
+  return connected;
 }
 
 ////////////////////////////////////////////////////////////////
