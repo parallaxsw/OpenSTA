@@ -258,8 +258,10 @@ record_public_tests {
   slash_port_test
   source_path_spaces
   spef_delete_instance
-  spef_escaped_names
+  spef_disconnect_hier_pin
   spef_disconnect_pin
+  spef_escaped_names
+  spef_swap_hier_drvr
   sta_cmd_unknown
   suppress_msg
   swig_seq_double_free

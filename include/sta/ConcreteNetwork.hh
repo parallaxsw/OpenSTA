@@ -26,6 +26,7 @@
 
 #include <functional>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -160,6 +161,9 @@ public:
   bool isGround(const Net *net) const override;
   NetPinIterator *pinIterator(const Net *net) const override;
   NetTermIterator *termIterator(const Net *net) const override;
+  const Net *highestConnectedNet(const Net *net) const override;
+  using Network::drivers;
+  PinSet *drivers(const Net *net) override;
   void mergeInto(Net *net,
                  Net *into_net) override;
   Net *mergedInto(Net *net) override;
@@ -264,6 +268,8 @@ protected:
   Instance *makeConcreteInstance(ConcreteCell *cell,
                                  std::string_view name,
                                  Instance *parent);
+  // Hierarchy edits change which nets are connected.
+  void clearConnectedNets();
   void disconnectNetPin(ConcreteNet *cnet,
                         ConcretePin *cpin);
   void connectNetPin(ConcreteNet *cnet,
@@ -273,6 +279,10 @@ protected:
   ConcreteLibrarySeq library_seq_;
   ConcreteLibraryMap library_map_;
   Instance *top_instance_{nullptr};
+  // Each net's highest connected net; hierarchy edits clear it.
+  mutable std::map<const Net*, const Net*> highest_net_map_;
+  // Parallel delay calculation looks up highest nets.
+  mutable std::mutex highest_net_lock_;
   NetSet constant_nets_[2]{NetSet(this), NetSet(this)};  // LogicValue::zero/one
   LinkNetworkFunc link_func_;
   CellNetworkViewMap cell_network_view_map_;

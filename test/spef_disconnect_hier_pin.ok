@@ -1,0 +1,5 @@
+Warning 1651: spef_disconnect_hier_pin.spef line 52, s4/u/Z not connected to net n5.
+u1 Pi model C2=1.07 Rpi=0.12 C1=3.88, Ceff=4.86
+u1 Pi model C2=1.11 Rpi=0.13 C1=2.86, Ceff=3.91
+s4/u Pi model C2=0.11 Rpi=0.13 C1=2.86, Ceff=2.90
+s4/u Pi model C2=0.17 Rpi=0.58 C1=8.80, Ceff=7.55
