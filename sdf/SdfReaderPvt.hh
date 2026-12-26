@@ -103,7 +103,7 @@ public:
                    SdfTriple *triple);
   void timingCheckWidth(SdfPortSpec *port_spec,
                         SdfTriple *triple);
-  void timingCheckPeriod(SdfPortSpec *edge,
+  void timingCheckPeriod(SdfPortSpec *port_spec,
                          SdfTriple *triple);
   void timingCheckSetupHold(SdfPortSpec *data_edge,
                             SdfPortSpec *clk_edge,
@@ -173,6 +173,10 @@ public:
   }
 
 private:
+  EdgeSeq conditionalPeriodEdges(Pin *pin);
+  void annotatePeriod(Pin *pin,
+                      const SdfPortSpec *port_spec,
+                      SdfTriple *triple);
   void annotateWidth(Pin *pin,
                      const SdfPortSpec *port_spec,
                      SdfTriple *triple);

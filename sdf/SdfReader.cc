@@ -26,6 +26,7 @@
 
 #include <cctype>
 #include <cstdarg>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -33,6 +34,7 @@
 #include "Debug.hh"
 #include "Error.hh"
 #include "Graph.hh"
+#include "Liberty.hh"
 #include "MinMax.hh"
 #include "Network.hh"
 #include "Report.hh"
@@ -604,36 +606,91 @@ SdfReader::timingCheckSetupHold1(SdfPortSpec *data_edge,
 }
 
 void
-SdfReader::timingCheckPeriod(SdfPortSpec *edge,
+SdfReader::timingCheckPeriod(SdfPortSpec *port_spec,
                              SdfTriple *triple)
 {
   // Ignore non-incremental annotations in incremental only mode.
-  if (!(is_incremental_only_ && !in_incremental_) && instance_) {
-    std::string_view port_name = edge->port();
+  if (!(is_incremental_only_ && !in_incremental_) && instance_ && port_spec) {
+    std::string_view port_name = port_spec->port();
     Cell *cell = network_->cell(instance_);
     Port *port = findPort(cell, port_name);
     if (port) {
-      // Edge specifier is ignored for period checks.
-      Pin *pin = network_->findPin(instance_, port_name);
-      if (pin) {
-        float **values = triple->values();
-        float *value_ptr = values[triple_min_index_];
-        if (value_ptr) {
-          float value = *value_ptr;
-          graph_->setPeriodCheckAnnotation(pin, arc_delay_min_index_, value);
+      Pin *pin = network_->findPin(instance_, port);
+      if (pin)
+        annotatePeriod(pin, port_spec, triple);
+    }
+  }
+  delete port_spec;
+  deleteTriple(triple);
+}
+
+// Use the pin annotation alone for scalar or ambiguous period checks.
+EdgeSeq
+SdfReader::conditionalPeriodEdges(Pin *pin)
+{
+  EdgeSeq edges;
+  Vertex *vertex = graph_->pinLoadVertex(pin);
+  const LibertyPort *port = network_->libertyPort(pin);
+  bool has_period = false;
+  float period;
+  if (port)
+    port->minPeriod(period, has_period);
+  if (vertex && port && !has_period) {
+    std::set<std::pair<size_t, std::string>> keys;
+    bool valid = true;
+    VertexOutEdgeIterator iter(vertex, graph_);
+    while (valid && iter.hasNext()) {
+      Edge *edge = iter.next();
+      const TimingArcSet *set = edge->timingArcSet();
+      if (set->role() == TimingRole::period()) {
+        std::string cond = set->sdfCondStart();
+        std::erase_if(cond, [](unsigned char ch) { return std::isspace(ch); });
+        valid = edge->to(graph_) == vertex && set->when() && !cond.empty()
+                && condMatch(cond, set->sdfCondEnd());
+        for (TimingArc *arc : set->arcs()) {
+          const RiseFall *rf = arc->fromEdge()->asRiseFall();
+          if (!rf || !keys.emplace(rf->index(), cond).second)
+            valid = false;
         }
-        if (triple_max_index_ != null_index_) {
-          value_ptr = values[triple_max_index_];
-          if (value_ptr) {
-            float value = *value_ptr;
-            graph_->setPeriodCheckAnnotation(pin, arc_delay_max_index_, value);
-          }
+        edges.push_back(edge);
+      }
+    }
+    if (!valid)
+      edges.clear();
+  }
+  return edges;
+}
+
+void
+SdfReader::annotatePeriod(Pin *pin,
+                          const SdfPortSpec *port_spec,
+                          SdfTriple *triple)
+{
+  const EdgeSeq edges = conditionalPeriodEdges(pin);
+  const Transition *transition = port_spec->transition();
+  bool annotate_pin = edges.empty() || port_spec->cond().empty();
+  for (Edge *edge : edges) {
+    const TimingArcSet *set = edge->timingArcSet();
+    if (condMatch(port_spec->cond(), set->sdfCondStart())) {
+      for (TimingArc *arc : set->arcs()) {
+        if (transition == Transition::riseFall() || transition == arc->fromEdge()) {
+          setEdgeArcDelays(edge, arc, triple);
+          annotate_pin = true;
         }
       }
     }
   }
-  delete edge;
-  deleteTriple(triple);
+
+  // An unmatched condition must not overwrite the pin's period.
+  if (annotate_pin) {
+    float **values = triple->values();
+    if (triple_min_index_ != null_index_ && values[triple_min_index_])
+      graph_->setPeriodCheckAnnotation(pin, arc_delay_min_index_,
+                                       *values[triple_min_index_]);
+    if (triple_max_index_ != null_index_ && values[triple_max_index_])
+      graph_->setPeriodCheckAnnotation(pin, arc_delay_max_index_,
+                                       *values[triple_max_index_]);
+  }
 }
 
 void

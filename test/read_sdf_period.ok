@@ -1,0 +1,27 @@
+Pin: u/CLK
+        800   period
+       -915   min period
+-----------------------------------------------------
+       -115   slack (VIOLATED)
+
+
+u/CLK
+CLK -> CLK period
+  Disabled by constant
+  Condition: EN*D
+  ^ -> v 772:772
+  v -> ^ 407:407
+CLK -> CLK period
+  Condition: EN*!D
+  ^ -> v 890:915
+  v -> ^ 405:405
+peer/CLK
+CLK -> CLK period
+  Disabled by constant
+  Condition: EN*D
+  ^ -> v 772:772
+  v -> ^ 407:407
+CLK -> CLK period
+  Condition: EN*!D
+  ^ -> v 855:855
+  v -> ^ 405:405
