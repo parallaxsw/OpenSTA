@@ -539,7 +539,7 @@ private:
   Table1Seq voltage_waveforms_;
   Table1Seq voltage_currents_;
   Table ref_times_;
-  float vdd_{0.0F};
+  float vdd_ = 0.0F;
   static constexpr size_t voltage_waveform_step_count_ = 100;
 };
 

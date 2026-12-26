@@ -170,8 +170,8 @@ protected:
 
   Mode *mode_{nullptr};
   SimObserver *observer_{nullptr};
-  bool valid_{false};
-  bool incremental_{false};
+  bool valid_ = false;
+  bool incremental_ = false;
   // Constants propagated by Sim.cc
   SimValueMap sim_value_map_;
   EdgeDisabledCondSet edge_disabled_cond_set_;
@@ -179,7 +179,7 @@ protected:
   // Cache of pins that have constant functions (tie high and tie low
   // cell instances).
   PinSet const_func_pins_;
-  bool const_func_pins_valid_{false};
+  bool const_func_pins_valid_ = false;
   // Instances that require incremental constant propagation.
   InstanceSet invalid_insts_;
   // Driver pins waiting to propagate constant to loads.

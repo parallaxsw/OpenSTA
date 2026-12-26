@@ -584,10 +584,10 @@ protected:
   LibertyPort *range_bus_port_{nullptr};
   std::string range_bus_name_;
   LibertyPort *range_name_next_{nullptr};
-  int range_from_{0};
-  int range_to_{0};
-  int range_bit_{0};
-  unsigned size_{0};
+  int range_from_ = 0;
+  int range_to_ = 0;
+  int range_bit_ = 0;
+  unsigned size_ = 0;
 };
 
 class OutputWaveform

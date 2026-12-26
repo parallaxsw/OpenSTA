@@ -212,8 +212,8 @@ private:
   SdfScanner *scanner_;
   std::string_view path_;
   // Which values to pull out of the sdf triples.
-  int triple_min_index_{0};
-  int triple_max_index_{2};
+  int triple_min_index_ = 0;
+  int triple_max_index_ = 2;
   // Which arc delay value to deposit the sdf values into.
   int arc_delay_min_index_;
   int arc_delay_max_index_;
@@ -222,13 +222,13 @@ private:
   bool is_incremental_only_;
   MinMaxAll *cond_use_;
 
-  char divider_{'/'};
-  char escape_{'\\'};
+  char divider_ = '/';
+  char escape_ = '\\';
   Instance *instance_{nullptr};
   std::string cell_name_;
-  bool in_timing_check_{false};
-  bool in_incremental_{false};
-  float timescale_{1.0E-9F};  // default units of ns
+  bool in_timing_check_ = false;
+  bool in_incremental_ = false;
+  float timescale_ = 1.0E-9F; // default units of ns
 
   static const int null_index_ = -1;
 };

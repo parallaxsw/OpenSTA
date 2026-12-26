@@ -106,13 +106,13 @@ protected:
   void deleteLoops();
   void reportPath(EdgeSeq &path) const;
 
-  bool levelized_{false};
-  bool levels_valid_{false};
-  Level max_level_{0};
-  Level level_space_{10};
+  bool levelized_ = false;
+  bool levels_valid_ = false;
+  Level max_level_ = 0;
+  Level level_space_ = 10;
   VertexSet roots_;
   VertexSet relevelize_from_;
-  bool back_edges_valid_{false};
+  bool back_edges_valid_ = false;
   GraphLoopSeq loops_;
   EdgeSet loop_edges_;
   EdgeSet disabled_loop_edges_;

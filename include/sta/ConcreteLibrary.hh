@@ -85,8 +85,8 @@ protected:
   ConcreteCellMap cell_map_;
   ObjectId id_;
   bool is_liberty_;
-  char bus_brkt_left_{'['};
-  char bus_brkt_right_{']'};
+  char bus_brkt_left_ = '[';
+  char bus_brkt_right_ = ']';
 
 private:
   friend class ConcreteCell;
@@ -163,7 +163,7 @@ protected:
   ConcretePortSeq ports_;
   ConcretePortMap port_map_;
   // Port bit count (expanded buses).
-  int port_bit_count_{0};
+  int port_bit_count_ = 0;
   bool is_leaf_;
 
 private:
@@ -240,7 +240,7 @@ protected:
   LibertyPort *liberty_port_{nullptr};
   // External application port.
   void *ext_port_{nullptr};
-  int pin_index_{-1};
+  int pin_index_ = -1;
   bool is_bundle_;
   bool is_bus_;
   int from_index_;

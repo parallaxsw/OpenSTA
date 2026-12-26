@@ -318,16 +318,16 @@ private:
   PwrSeqActivityMap seq_activity_map_{100,
                                         SeqPinHash(network_),
                                         SeqPinEqual()};
-  bool activities_valid_{false};
+  bool activities_valid_ = false;
   Bdd bdd_;
   std::map<const Instance*, PowerResult, InstanceIdLess> instance_powers_{
       InstanceIdLess(network_)};
-  bool instance_powers_valid_{false};
+  bool instance_powers_valid_ = false;
 
   static constexpr int max_activity_passes_ = 50;
   std::unordered_map<const Pin*, float> launch_period_cache_;
-  bool convergence_warned_{false};
-  bool slew_limit_warned_{false};
+  bool convergence_warned_ = false;
+  bool slew_limit_warned_ = false;
 
   friend class PropActivityVisitor;
 };

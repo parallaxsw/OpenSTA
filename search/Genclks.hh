@@ -153,7 +153,7 @@ private:
   void deleteGenclkSrcPaths(Clock *gclk);
 
   const Mode *mode_;
-  bool found_insertion_delays_{false};
+  bool found_insertion_delays_ = false;
   GenclkSrcPathMap genclk_src_paths_;
   GenclkInfoMap genclk_info_map_;
   VertexGenclkSrcPathsMap vertex_src_paths_map_;

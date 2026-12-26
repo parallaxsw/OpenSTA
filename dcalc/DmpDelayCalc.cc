@@ -199,11 +199,11 @@ private:
                   double tt,
                   double y_tt);
 
-  bool parasitic_is_pole_residue_{false};
-  float vth_{0.0F};
-  float vl_{0.0F};
-  float vh_{0.0F};
-  float slew_derate_{0.0F};
+  bool parasitic_is_pole_residue_ = false;
+  float vth_ = 0.0F;
+  float vl_ = 0.0F;
+  float vh_ = 0.0F;
+  float slew_derate_ = 0.0F;
 };
 
 ArcDelayCalc *

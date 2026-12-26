@@ -110,8 +110,8 @@ protected:
   VertexSet *queue_;
   // Queue is sorted and pruned to min_queue_size_ vertices when it
   // reaches max_queue_size_.
-  size_t min_queue_size_{10};
-  size_t max_queue_size_{20};
+  size_t min_queue_size_ = 10;
+  size_t max_queue_size_ = 20;
   std::mutex lock_;
 };
 

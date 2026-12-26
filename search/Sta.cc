@@ -3567,7 +3567,7 @@ private:
   const Clock *clk_;
   bool include_port_paths_;
   StaState *sta_;
-  float min_period_{0.0};
+  float min_period_ = 0.0;
 };
 
 MinPeriodEndVisitor::MinPeriodEndVisitor(const Clock *clk,

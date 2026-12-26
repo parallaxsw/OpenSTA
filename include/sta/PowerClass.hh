@@ -68,8 +68,8 @@ public:
 private:
   void check();
 
-  float density_{0.0};          // transitions / second
-  float duty_{0.0};             // probability signal is high
+  float density_ = 0.0;         // transitions / second
+  float duty_ = 0.0;            // probability signal is high
   PwrActivityOrigin origin_{PwrActivityOrigin::unknown};
 
   static constexpr float min_density = 1E-10;
@@ -90,9 +90,9 @@ public:
   void incrLeakage(float pwr);
 
 private:
-  float internal_{0.0};
-  float switching_{0.0};
-  float leakage_{0.0};
+  float internal_ = 0.0;
+  float switching_ = 0.0;
+  float leakage_ = 0.0;
 };
 
 using InstPower = std::pair<const Instance*, PowerResult>;

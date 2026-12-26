@@ -629,7 +629,7 @@ private:
 
   static constexpr float change_tolerance_ = .01;
   InstanceSet visited_regs_;
-  float max_change_{0.0};
+  float max_change_ = 0.0;
   const Pin *max_change_pin_{nullptr};
   const Pin *slew_limited_pin_{nullptr};
   BfsFwdIterator *bfs_;
@@ -2009,13 +2009,13 @@ Power::whenBdd(FuncExpr *when,
 class LeakageSummary
 {
 public:
-  bool cond_exists{false};
-  float cond_leakage{0.0};
-  float cond_duty_sum{0.0};
-  bool cond_true_exists{false};
-  float cond_true_leakage{0.0};
-  bool uncond_exists{false};
-  float uncond_leakage{0.0};
+  bool cond_exists = false;
+  float cond_leakage = 0.0;
+  float cond_duty_sum = 0.0;
+  bool cond_true_exists = false;
+  float cond_true_leakage = 0.0;
+  bool uncond_exists = false;
+  float uncond_leakage = 0.0;
 };
 
 void

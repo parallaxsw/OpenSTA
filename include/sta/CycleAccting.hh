@@ -127,7 +127,7 @@ private:
   int src_cycle_[TimingRole::index_max + 1];
   // Target clock cycle offset.
   int tgt_cycle_[TimingRole::index_max + 1];
-  bool max_cycles_exceeded_{false};
+  bool max_cycles_exceeded_ = false;
 };
 
 } // namespace sta

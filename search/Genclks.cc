@@ -64,7 +64,7 @@ protected:
   Clock *gclk_;
   VertexSet fanins_;
   EdgeSet fdbk_edges_;
-  bool found_latch_fdbk_edges_{false};
+  bool found_latch_fdbk_edges_ = false;
   FilterPath *src_filter_;
 };
 

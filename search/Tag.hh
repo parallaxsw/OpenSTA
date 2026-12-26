@@ -138,11 +138,11 @@ private:
   size_t match_hash_;
   TagIndex index_;
   bool is_clk_:1;
-  bool is_filter_:1 {false};
-  bool is_loop_:1 {false};
-  bool is_segment_start_:1 {false};
+  bool is_filter_:1 = false;
+  bool is_loop_:1 = false;
+  bool is_segment_start_:1 = false;
   // Indicates that states_ is owned by the tag.
-  bool own_states_:1 {false};
+  bool own_states_:1 = false;
   unsigned int rf_index_:RiseFall::index_bit_count;
   unsigned int min_max_index_:MinMax::index_bit_count;
 };

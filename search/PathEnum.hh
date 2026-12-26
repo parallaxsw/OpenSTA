@@ -101,10 +101,10 @@ private:
   bool unique_pins_;
   bool unique_edges_;
   DiversionQueue div_queue_;
-  int div_count_{0};
+  int div_count_ = 0;
   // Number of paths returned for each endpoint (limit to endpoint_path_count).
   VertexPathCountMap path_counts_;
-  bool inserts_pruned_{false};
+  bool inserts_pruned_ = false;
   PathEnd *next_{nullptr};
 
   friend class PathEnumFaninVisitor;

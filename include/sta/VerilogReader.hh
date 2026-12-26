@@ -319,7 +319,7 @@ protected:
   NetworkReader *network_;
 
   Library *library_{nullptr};
-  int black_box_index_{0};
+  int black_box_index_ = 0;
   VerilogModuleMap module_map_;
   VerilogErrorSeq link_errors_;
   const std::string zero_net_name_;
@@ -328,7 +328,7 @@ protected:
   ViewType *view_type_;
   // Set when a wand/wor declaration is seen. Empty if none.
   std::string unsupported_net_type_;
-  int unsupported_net_line_{0};
+  int unsupported_net_line_ = 0;
 };
 
 } // namespace sta

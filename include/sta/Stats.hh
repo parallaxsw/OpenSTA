@@ -40,10 +40,10 @@ public:
   void report(const char *step);
 
 private:
-  double elapsed_begin_{0.0};
-  double user_begin_{0.0};
-  double system_begin_{0.0};
-  size_t memory_begin_{0};
+  double elapsed_begin_ = 0.0;
+  double user_begin_ = 0.0;
+  double system_begin_ = 0.0;
+  size_t memory_begin_ = 0;
   Debug *debug_;
   Report *report_;
 };

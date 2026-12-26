@@ -951,7 +951,7 @@ public:
 
 protected:
   std::string name_;
-  bool has_next_{true};
+  bool has_next_ = true;
 };
 
 VerilogOneNetNameIterator::VerilogOneNetNameIterator(const std::string &name) :

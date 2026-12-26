@@ -1803,7 +1803,7 @@ protected:
   ClkSkews *clk_skews_{nullptr};
   ReportPath *report_path_{nullptr};
   Tcl_Interp *tcl_interp_{nullptr};
-  bool update_genclks_{false};
+  bool update_genclks_ = false;
   EquivCells *equiv_cells_{nullptr};
 
   // Singleton sta used by tcl command interpreter.

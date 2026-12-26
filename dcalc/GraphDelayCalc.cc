@@ -302,8 +302,8 @@ public:
 protected:
   GraphDelayCalc *graph_delay_calc_;
   ArcDelayCalc *arc_delay_calc_{nullptr};
-  unsigned dcalc_edge_count_{0};
-  unsigned dcalc_check_count_{0};
+  unsigned dcalc_edge_count_ = 0;
+  unsigned dcalc_check_count_ = 0;
 };
 
 FindVertexDelays::FindVertexDelays(GraphDelayCalc *graph_delay_calc) :

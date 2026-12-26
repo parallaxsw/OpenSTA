@@ -135,7 +135,7 @@ protected:
   float rpi_;
   float c1_;
 
-  size_t region_count_{0};
+  size_t region_count_ = 0;
   size_t region_vl_idx_;
   size_t region_vth_idx_;
   size_t region_vh_idx_;
@@ -148,7 +148,7 @@ protected:
   Region region_time_offsets_;
   Region region_ramp_times_;
   Region region_ramp_slopes_;
-  bool vl_fail_{false};
+  bool vl_fail_ = false;
   // Waveform recording.
   WatchPinValuesMap watch_pin_values_;
 

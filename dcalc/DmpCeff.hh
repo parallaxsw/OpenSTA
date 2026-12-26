@@ -129,9 +129,9 @@ protected:
   const Pvt *pvt_;
   const GateTableModel *gate_model_;
   double in_slew_;
-  double c2_{0.0};
-  double rpi_{0.0};
-  double c1_{0.0};
+  double c2_ = 0.0;
+  double rpi_ = 0.0;
+  double c1_ = 0.0;
 
   double rd_;
   // Logic threshold (percentage of supply voltage).
@@ -241,19 +241,19 @@ private:
                   double ceff);
 
   // Poles/zero.
-  double p1_{0.0};
-  double p2_{0.0};
-  double z1_{0.0};
+  double p1_ = 0.0;
+  double p2_ = 0.0;
+  double z1_ = 0.0;
   // Residues.
-  double k0_{0.0};
-  double k1_{0.0};
-  double k2_{0.0};
-  double k3_{0.0};
-  double k4_{0.0};
+  double k0_ = 0.0;
+  double k1_ = 0.0;
+  double k2_ = 0.0;
+  double k3_ = 0.0;
+  double k4_ = 0.0;
   // Ipi coefficients.
-  double A_{0.0};
-  double B_{0.0};
-  double D_{0.0};
+  double A_ = 0.0;
+  double B_ = 0.0;
+  double D_ = 0.0;
 };
 
 // Capacitive load, so Ceff is known.
@@ -296,13 +296,13 @@ protected:
 
 private:
   // Pole/zero.
-  double p1_{0.0};
-  double z1_{0.0};
+  double p1_ = 0.0;
+  double z1_ = 0.0;
   // Residues.
-  double k0_{0.0};
-  double k1_{0.0};
-  double k2_{0.0};
-  double k3_{0.0};
+  double k0_ = 0.0;
+  double k1_ = 0.0;
+  double k2_ = 0.0;
+  double k3_ = 0.0;
 };
 
 // Delay calculator using Dartu/Menezes/Pileggi effective capacitance

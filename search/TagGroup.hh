@@ -157,11 +157,11 @@ protected:
   int default_path_count_;
   PathIndexMap path_index_map_;
   std::vector<Path>  paths_;
-  bool has_clk_tag_{false};
-  bool has_genclk_src_tag_{false};
-  bool has_filter_tag_{false};
-  bool has_loop_tag_{false};
-  bool has_propagated_clk_{false};
+  bool has_clk_tag_ = false;
+  bool has_genclk_src_tag_ = false;
+  bool has_filter_tag_ = false;
+  bool has_loop_tag_ = false;
+  bool has_propagated_clk_ = false;
   const StaState *sta_;
 };
 

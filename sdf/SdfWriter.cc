@@ -134,7 +134,7 @@ private:
   bool include_typ_;
   float timescale_;
 
-  char sdf_escape_{'\\'};
+  char sdf_escape_ = '\\';
   char network_escape_;
   int digits_;
 

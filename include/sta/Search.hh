@@ -587,18 +587,18 @@ protected:
   ////////////////////////////////////////////////////////////////
 
   // findPathEnds arg.
-  bool unconstrained_paths_{false};
-  bool crpr_path_pruning_enabled_{true};
-  bool crpr_approx_missing_requireds_{true};
+  bool unconstrained_paths_ = false;
+  bool crpr_path_pruning_enabled_ = true;
+  bool crpr_approx_missing_requireds_ = true;
 
   // Search predicates.
   SearchPred *search_adj_;
   EvalPred *eval_pred_;
 
   // Some arrivals exist.
-  bool arrivals_exist_{false};
+  bool arrivals_exist_ = false;
   // Arrivals at start points have been initialized.
-  bool arrivals_seeded_{false};
+  bool arrivals_seeded_ = false;
   // Set by incremental edits, including parallel delay calculation.
   std::atomic<bool> genclk_arrivals_invalid_{false};
   // Vertices with invalid arrival times to update and search from.
@@ -608,14 +608,14 @@ protected:
   ArrivalVisitor *arrival_visitor_;
 
   // Some requireds exist.
-  bool requireds_exist_{false};
+  bool requireds_exist_ = false;
   // Requireds have been seeded by searching arrivals to all endpoints.
-  bool requireds_seeded_{false};
+  bool requireds_seeded_ = false;
   // Vertices with invalid required times to update and search from.
   VertexSet invalid_requireds_;
   BfsBkwdIterator *required_iter_;
 
-  bool tns_exists_{false};
+  bool tns_exists_ = false;
   // Endpoint vertices with slacks that have changed since tns was found.
   VertexSet invalid_tns_;
   // Indexed by path_ap->index().
@@ -632,12 +632,12 @@ protected:
   std::mutex clk_info_lock_;
 
   // Entries in tags_ may be missing where previous filter tags were deleted.
-  TagIndex tag_capacity_{128};
+  TagIndex tag_capacity_ = 128;
   std::atomic<Tag **> tags_;
   // Use pointer to tag set so Tag.hh does not need to be included.
   TagSet *tag_set_;
   std::vector<Tag **> tags_prev_;
-  TagIndex tag_next_{0};
+  TagIndex tag_next_ = 0;
   // Indices in tags_ of the filter tags.
   std::vector<TagIndex> filter_tag_indices_;
   std::mutex tag_lock_;
@@ -647,7 +647,7 @@ protected:
   std::atomic<TagGroup **> tag_groups_;
   TagGroupSet *tag_group_set_;
   std::vector<TagGroup **> tag_groups_prev_;
-  TagGroupIndex tag_group_next_{0};
+  TagGroupIndex tag_group_next_ = 0;
   // Holes in tag_groups_ left by deleting filter tag groups.
   std::vector<TagIndex> tag_group_free_indices_;
   std::mutex tag_group_lock_;
@@ -657,17 +657,17 @@ protected:
   std::mutex pending_arrivals_lock_;
 
   VertexSet endpoints_;
-  bool endpoints_initialized_{false};
+  bool endpoints_initialized_ = false;
   VertexSet invalid_endpoints_;
 
-  bool have_filter_{false};
+  bool have_filter_ = false;
   ExceptionFrom *filter_from_{nullptr};
   ExceptionThruSeq *filter_thrus_{nullptr};
   ExceptionTo *filter_to_{nullptr};
   VertexSet filtered_arrivals_;
   std::mutex filtered_arrivals_lock_;
 
-  bool found_downstream_clk_pins_{false};
+  bool found_downstream_clk_pins_ = false;
   std::vector<Path*> enum_paths_;
 
   VisitPathEnds *visit_path_ends_;
@@ -695,7 +695,7 @@ public:
   using SearchPred::searchTo;
 
 protected:
-  bool search_thru_latches_{true};
+  bool search_thru_latches_ = true;
 };
 
 // Class for visiting fanin/fanout paths of a vertex.
@@ -833,7 +833,7 @@ public:
 
 protected:
   ArrivalSeq requireds_{10};
-  bool have_requireds_{false};
+  bool have_requireds_ = false;
 };
 
 // Visitor called during backward search to record a

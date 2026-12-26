@@ -82,7 +82,7 @@ protected:
 
   Parasitics *parasitics_;
   bool includes_pin_caps_;
-  float coupling_cap_multiplier_ {1.0};
+  float coupling_cap_multiplier_ = 1.0;
   const RiseFall *rf_ {nullptr};
   const Scene *scene_ {nullptr};
   const MinMax *min_max_ {nullptr};
@@ -92,7 +92,7 @@ protected:
   ParasiticNodeSet visited_nodes_;
   ParasiticNodeValueMap node_values_;
   ParasiticResistorSet loop_resistors_;
-  bool pin_caps_one_value_ {true};
+  bool pin_caps_one_value_ = true;
 };
 
 ReduceToPi::ReduceToPi(StaState *sta) :

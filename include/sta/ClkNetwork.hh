@@ -75,7 +75,7 @@ private:
   void findClkPins(bool ideal_only,
                    PinClksMap &pin_clks_map);
 
-  bool clk_pins_valid_{false};
+  bool clk_pins_valid_ = false;
   // pin -> clks
   PinClksMap pin_clks_map_;
   // pin -> ideal clks

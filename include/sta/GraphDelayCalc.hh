@@ -332,8 +332,8 @@ protected:
 
   // Observer for edge delay changes.
   DelayCalcObserver *observer_{nullptr};
-  bool delays_seeded_{false};
-  bool delays_exist_{false};
+  bool delays_seeded_ = false;
+  bool delays_exist_ = false;
   // Vertices with invalid -to delays.
   VertexSet invalid_delays_;
   // Timing check edges with invalid delays.
@@ -349,7 +349,7 @@ protected:
   std::mutex multi_drvr_lock_;
   // Percentage (0.0:1.0) change in delay that causes downstream
   // delays to be recomputed during incremental delay calculation.
-  float incremental_delay_tolerance_{0.0};
+  float incremental_delay_tolerance_ = 0.0;
 
   friend class FindVertexDelays;
   friend class MultiDrvrNet;

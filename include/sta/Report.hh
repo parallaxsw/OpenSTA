@@ -214,7 +214,7 @@ protected:
 
   FILE *log_stream_{nullptr};
   FILE *redirect_stream_{nullptr};
-  bool redirect_to_string_{false};
+  bool redirect_to_string_ = false;
   std::string redirect_string_;
   static Report *default_;
   std::set<int> suppressed_msg_ids_;

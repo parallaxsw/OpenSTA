@@ -64,9 +64,9 @@ public:
 protected:
   Report *report_;
   std::mutex buffer_lock_;
-  bool debug_on_{false};
+  bool debug_on_ = false;
   DebugMap debug_map_;
-  int stats_level_{0};
+  int stats_level_ = 0;
 };
 
 // Inlining a varargs function would eval the args, which can

@@ -132,7 +132,7 @@ protected:
   ConstClockSeq clks_;
   ConstClockSet clk_set_;
   SceneSet scenes_set_;
-  bool include_internal_latency_{true};
+  bool include_internal_latency_ = true;
   FanOutSrchPred fanout_pred_;
   ClkSkewMap skews_;
 };

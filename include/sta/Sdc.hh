@@ -1442,7 +1442,7 @@ protected:
   // which iterating over the name map can't provide.
   ClockSeq clocks_;
   // Clocks are assigned an index.
-  int clk_index_{0};
+  int clk_index_ = 0;
   // Default clock used for unclocked input arrivals.
   Clock *default_arrival_clk_;
   ClockNameMap clock_name_map_;
@@ -1476,13 +1476,13 @@ protected:
 
   InputDelaySet input_delays_;
   InputDelaysPinMap input_delay_pin_map_;
-  bool have_input_delay_ref_pins_{false};
-  bool input_ref_pin_edges_valid_{false};
-  bool have_output_delay_ref_pins_{false};
+  bool have_input_delay_ref_pins_ = false;
+  bool input_ref_pin_edges_valid_ = false;
+  bool have_output_delay_ref_pins_ = false;
   // Input delays on hierarchical pins are indexed by the load pins.
   InputDelaysPinMap input_delay_leaf_pin_map_;
   InputDelaysPinMap input_delay_internal_pin_map_;
-  int input_delay_index_{0};
+  int input_delay_index_ = 0;
 
   OutputDelaySet output_delays_;
   OutputDelaysPinMap output_delay_pin_map_;
@@ -1516,9 +1516,9 @@ protected:
   PinSet disabled_clk_gating_checks_pin_;
   LibertyCellSet disabled_clk_gating_checks_lib_cell_;
   ExceptionPathSet exceptions_;
-  size_t exception_id_{0}; // Unique ID for exceptions.
+  size_t exception_id_ = 0; // Unique ID for exceptions.
 
-  bool have_thru_hpin_exceptions_{false};
+  bool have_thru_hpin_exceptions_ = false;
   // First pin/clock/instance/net/edge exception point to exception set map.
   PinExceptionsMap first_from_pin_exceptions_;
   ClockExceptionsMap first_from_clk_exceptions_;

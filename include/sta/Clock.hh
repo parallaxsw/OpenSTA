@@ -170,29 +170,29 @@ protected:
 
   std::string name_;
   PinSet pins_;
-  bool add_to_pins_{false};
+  bool add_to_pins_ = false;
   // Hierarchical pins in pins_ become driver pins through the pin.
   PinSet leaf_pins_;
-  float period_{0.0};
+  float period_ = 0.0;
   FloatSeq waveform_;
-  bool waveform_valid_{false};
+  bool waveform_valid_ = false;
   const int index_;
   std::array<ClockEdge*, RiseFall::index_count> clk_edges_;
-  bool is_propagated_{false};
+  bool is_propagated_ = false;
   RiseFallMinMax slews_;
   RiseFallMinMax slew_limits_[path_clk_or_data_count];
   ClockUncertainties uncertainties_;
-  bool is_generated_{false};
+  bool is_generated_ = false;
   // Generated clock variables.
   Pin *src_pin_{nullptr};
   Clock *master_clk_{nullptr};
   // True if the master clock is infered rather than specified by command.
-  bool master_clk_infered_{false};
-  int divide_by_{0};
-  int multiply_by_{0};
-  float duty_cycle_{0};
-  bool invert_{false};
-  bool combinational_{false};
+  bool master_clk_infered_ = false;
+  int divide_by_ = 0;
+  int multiply_by_ = 0;
+  float duty_cycle_ = 0;
+  bool invert_ = false;
+  bool combinational_ = false;
   IntSeq edges_;
   FloatSeq edge_shifts_;
 
@@ -222,7 +222,7 @@ private:
   Clock *clock_;
   const RiseFall *rf_;
   std::string name_;
-  float time_{0.0};
+  float time_ = 0.0;
   int index_;
 };
 

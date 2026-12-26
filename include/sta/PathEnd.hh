@@ -302,7 +302,7 @@ protected:
   Path *clk_path_;
   PathMargin *path_margin_;
   mutable Crpr crpr_;
-  mutable bool crpr_valid_{false};
+  mutable bool crpr_valid_ = false;
 };
 
 class PathEndClkConstrainedMcp : public PathEndClkConstrained
