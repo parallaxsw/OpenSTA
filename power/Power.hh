@@ -228,9 +228,14 @@ protected:
                       const MinMax *min_max);
   void seedActivities(BfsFwdIterator &bfs);
   void seedRegOutputActivities(const Instance *reg,
+                               const LibertyCell *test_cell,
 			       const Sequential &seq,
 			       LibertyPort *output,
 			       bool invert);
+  std::pair<PwrActivity, bool> annotatedStateActivity(const Instance *reg,
+                                                      const LibertyCell *test_cell,
+                                                      const Sequential &seq,
+                                                      const LibertyPort *state);
   void seedRegOutputActivities(const Instance *inst,
 			       BfsFwdIterator &bfs);
   void seedRegOutputActivities(const Instance *inst,

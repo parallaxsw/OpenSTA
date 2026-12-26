@@ -1,5 +1,5 @@
 # An incremental-only read adds the buffer delays and skips the SETUP.
-read_liberty ../examples/nangate45_typ.lib.gz
+read_liberty nangate45_small.lib.gz
 read_verilog write_timing_model7.v
 link_design top
 read_sdf sdf_incr_check1.sdf

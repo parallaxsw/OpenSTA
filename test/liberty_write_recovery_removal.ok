@@ -1,0 +1,69 @@
+library (liberty_write_recovery_removal) {
+  comment                        : "";
+  delay_model                    : table_lookup;
+  simulation                     : false;
+  capacitive_load_unit (1,fF);
+  leakage_power_unit             : 1pW;
+  current_unit                   : "1mA";
+  pulling_resistance_unit        : "1kohm";
+  time_unit                      : "1ns";
+  voltage_unit                   : "1v";
+  library_features(report_delay_calculation);
+
+  input_threshold_pct_rise : 50;
+  input_threshold_pct_fall : 50;
+  output_threshold_pct_rise : 50;
+  output_threshold_pct_fall : 50;
+  slew_lower_threshold_pct_rise : 20;
+  slew_lower_threshold_pct_fall : 20;
+  slew_upper_threshold_pct_rise : 80;
+  slew_upper_threshold_pct_fall : 80;
+  slew_derate_from_library : 1.0;
+
+
+  nom_process                    : 0.0;
+  nom_temperature                : 0.0;
+  nom_voltage                    : 0.00;
+
+
+  cell ("DFFR") {
+    pin("CK") {
+      direction : input;
+      clock : true;
+      capacitance : 1.0000;
+    }
+    pin("D") {
+      direction : input;
+      capacitance : 1.0000;
+    }
+    pin("RN") {
+      direction : input;
+      capacitance : 1.0000;
+      timing() {
+        related_pin : "CK";
+        timing_type : recovery_rising;
+        rise_constraint(scalar) {
+          values("0.05000");
+        }
+        fall_constraint(scalar) {
+          values("0.05000");
+        }
+      }
+      timing() {
+        related_pin : "CK";
+        timing_type : removal_rising;
+        rise_constraint(scalar) {
+          values("0.05000");
+        }
+        fall_constraint(scalar) {
+          values("0.05000");
+        }
+      }
+    }
+    pin("Q") {
+      direction : output;
+      capacitance : 0.0000;
+    }
+  }
+
+}

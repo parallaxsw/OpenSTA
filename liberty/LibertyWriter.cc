@@ -67,6 +67,7 @@ protected:
   void writePort(const LibertyPort *port);
   void writePwrGndPort(const LibertyPort *port);
   void writeBusPort(const LibertyPort *port);
+  void writeBundlePort(const LibertyPort *port);
   void writePortAttrs(const LibertyPort *port);
   void writeTimingArcSet(const TimingArcSet *arc_set);
   void writeTimingModels(const TimingArc *arc,
@@ -348,9 +349,8 @@ LibertyWriter::writeCell(const LibertyCell *cell)
       else if (port->isBus())
         writeBusPort(port);
       else if (port->isBundle())
-        report_->error(1340, "{}/{} bundled ports not supported.", library_->name(),
-                       cell->name());
-      else
+        writeBundlePort(port);
+      else if (port->bundlePort() == nullptr)
         writePort(port);
     }
   }
@@ -372,6 +372,26 @@ LibertyWriter::writeBusPort(const LibertyPort *port)
     LibertyPort *member = member_iter.next();
     writePort(member);
   }
+  sta::print(stream_, "    }}\n");
+}
+
+void
+LibertyWriter::writeBundlePort(const LibertyPort *port)
+{
+  sta::print(stream_, "    bundle(\"{}\") {{\n", portStaToLiberty(port->name()));
+  std::string member_names;
+  LibertyPortMemberIterator name_iter(port);
+  while (name_iter.hasNext()) {
+    LibertyPort *member = name_iter.next();
+    if (!member_names.empty())
+      member_names += ", ";
+    member_names += sta::format("\"{}\"", portStaToLiberty(member->name()));
+  }
+  sta::print(stream_, "      members({});\n", member_names);
+
+  LibertyPortMemberIterator pin_iter(port);
+  while (pin_iter.hasNext())
+    writePort(pin_iter.next());
   sta::print(stream_, "    }}\n");
 }
 
@@ -666,19 +686,33 @@ LibertyWriter::timingTypeString(const TimingArcSet *arc_set)
     else
       return "clear";
   }
-  else if (role == TimingRole::setup() || role == TimingRole::recovery()) {
+  else if (role == TimingRole::setup()) {
     const TimingArc *arc = arc_set->arcs()[0];
     if (arc->fromEdge()->asRiseFall() == RiseFall::rise())
       return "setup_rising";
     else
       return "setup_falling";
   }
-  else if (role == TimingRole::hold() || role == TimingRole::removal()) {
+  else if (role == TimingRole::hold()) {
     const TimingArc *arc = arc_set->arcs()[0];
     if (arc->fromEdge()->asRiseFall() == RiseFall::rise())
       return "hold_rising";
     else
       return "hold_falling";
+  }
+  else if (role == TimingRole::recovery()) {
+    const TimingArc *arc = arc_set->arcs()[0];
+    if (arc->fromEdge()->asRiseFall() == RiseFall::rise())
+      return "recovery_rising";
+    else
+      return "recovery_falling";
+  }
+  else if (role == TimingRole::removal()) {
+    const TimingArc *arc = arc_set->arcs()[0];
+    if (arc->fromEdge()->asRiseFall() == RiseFall::rise())
+      return "removal_rising";
+    else
+      return "removal_falling";
   }
   else if (role == TimingRole::nonSeqSetup()) {
     const TimingArc *arc = arc_set->arcs()[0];

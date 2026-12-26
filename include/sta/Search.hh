@@ -638,6 +638,8 @@ protected:
   TagSet *tag_set_;
   std::vector<Tag **> tags_prev_;
   TagIndex tag_next_{0};
+  // Indices in tags_ of the filter tags.
+  std::vector<TagIndex> filter_tag_indices_;
   std::mutex tag_lock_;
 
   // Capacity of tag_groups_.

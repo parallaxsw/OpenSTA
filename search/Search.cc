@@ -353,6 +353,7 @@ Search::deleteTags()
   tag_group_free_indices_.clear();
 
   tag_next_ = 0;
+  filter_tag_indices_.clear();
   deleteContents(tag_set_);
 
   deleteContents(clk_info_set_);
@@ -588,14 +589,13 @@ Search::deleteTagGroup(TagGroup *group)
 void
 Search::deleteFilterTags()
 {
-  for (TagIndex i = 0; i < tag_next_; i++) {
+  for (TagIndex i : filter_tag_indices_) {
     Tag *tag = tags_[i];
-    if (tag && (tag->isFilter() || tag->clkInfo()->crprPathRefsFilter())) {
-      tags_[i] = nullptr;
-      tag_set_->erase(tag);
-      delete tag;
-    }
+    tags_[i] = nullptr;
+    tag_set_->erase(tag);
+    delete tag;
   }
+  filter_tag_indices_.clear();
 }
 
 void
@@ -2938,7 +2938,10 @@ Search::findTag(Scene *scene,
       own_states = false;
       // Make sure tag can be indexed in tags_ before it is visible to
       // other threads via tag_set_.
-      tags_[tagsTableRfIndex(tag_index, rf1)] = tag1;
+      TagIndex table_index = tagsTableRfIndex(tag_index, rf1);
+      tags_[table_index] = tag1;
+      if (tag1->isFilter() || clk_info->crprPathRefsFilter())
+        filter_tag_indices_.push_back(table_index);
       tag_set_->insert(tag1);
       if (tag_cache)
         tag_cache->insert(tag1);
