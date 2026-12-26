@@ -1,0 +1,7 @@
+(DELAYFILE
+  (SDFVERSION "3.0")
+  (TIMESCALE 1ps)
+  (CELL (CELLTYPE "PULSE") (INSTANCE u)
+    (TIMINGCHECK
+      (PERIOD (COND EN===1'b1 && D===1'b0 (posedge CLK)) (890::915))
+      (PERIOD (COND EN===1'b1 && D===1'bx (posedge CLK)) (999::999)))))
