@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -70,6 +71,7 @@ public:
 using PwrActivityMap = std::unordered_map<const Pin*, PwrActivity>;
 using PwrSeqActivityMap = std::unordered_map<SeqPin, PwrActivity,
                                              SeqPinHash, SeqPinEqual>;
+using BddNodeDutyMap = std::map<DdNode*, float>;
 
 // The Power class has access to Sta components directly for
 // convenience but also requires access to the Sta class member functions.
@@ -288,6 +290,9 @@ protected:
                         const Instance *inst);
   float evalBddDuty(DdNode *bdd,
                     const Instance *inst);
+  float evalBddDuty(DdNode *bdd,
+                    const Instance *inst,
+                    BddNodeDutyMap &node_duties);
   float findPortDuty(const Instance *inst,
                      const LibertyPort *port);
   // Probability that a when condition is true. Output pins are replaced by
