@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <string_view>
+
 // The zlib package is optional.
 // Define stdio based macros if it is missing.
 
@@ -51,3 +53,13 @@ using igzstream = std::ifstream;
 }
 
 #endif // ZLIB_FOUND
+
+namespace sta {
+
+// Close the output stream and set it to nullptr. With zlib, report
+// write or close failures by throwing FileNotWritable.
+void
+closeOutputFile(gzFile &stream,
+                std::string_view filename);
+
+} // namespace sta

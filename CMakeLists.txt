@@ -240,6 +240,7 @@ set(STA_SOURCE
   util/Stats.cc
   util/StringUtil.cc
   util/Transition.cc
+  util/Zlib.cc
   
   verilog/VerilogReader.cc
   verilog/VerilogWriter.cc

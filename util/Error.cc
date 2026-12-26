@@ -68,6 +68,12 @@ FileNotWritable::FileNotWritable(std::string_view filename) :
 {
 }
 
+FileNotWritable::FileNotWritable(std::string_view filename,
+                                 std::string_view reason) :
+  msg_(sta::format("cannot write file {}: {}.", filename, reason))
+{
+}
+
 const char *
 FileNotWritable::what() const noexcept
 {

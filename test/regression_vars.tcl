@@ -244,6 +244,7 @@ record_public_tests {
   sdc_move_hpin
   sdc_net_delete
   sdc_pin_delete
+  sdc_write_gzip
   sdc_write_rise_fall_min_max
   sdf_incr_check1
   sdf_incr_check2
@@ -288,12 +289,14 @@ record_public_tests {
   verilog_unconnected_hpin
   write_path_spice_arc_sense
   write_path_spice_async_set_reset
+  write_sdf_gzip
   write_sdf_width
   write_timing_model7
   write_timing_model8
   write_timing_model9
   write_timing_model_port_bundle
   write_timing_model_port_bundle_scalar
+  writer_error_on_close
 }
 
 define_test_group fast [group_tests all]

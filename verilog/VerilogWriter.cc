@@ -131,7 +131,7 @@ VerilogWriter::writeModules()
   writeModule(network_->topInstance());
   for (const Instance *child : hier_childrenn)
     writeModule(child);
-  gzclose(stream_);
+  closeOutputFile(stream_, filename_);
 }
 
 InstanceSeq

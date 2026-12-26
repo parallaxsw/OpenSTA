@@ -196,8 +196,7 @@ SdfWriter::write(std::string_view filename,
   writeInstances();
   writeTrailer();
 
-  gzclose(stream_);
-  stream_ = nullptr;
+  closeOutputFile(stream_, filename);
 }
 
 void

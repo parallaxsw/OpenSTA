@@ -52,7 +52,6 @@ public:
 
   void openFile(std::string_view filename,
                 bool gzip);
-  void closeFile();
   virtual void writeHeader() const;
   void writeTiming() const;
   void writeDisables() const;
