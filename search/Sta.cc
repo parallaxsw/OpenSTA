@@ -2054,7 +2054,7 @@ Sta::setInputDelay(const Pin *pin,
   sdc->setInputDelay(pin, rf, clk, clk_rf, ref_pin, source_latency_included,
                      network_latency_included, min_max, add, delay);
 
-  search_->arrivalInvalid(pin);
+  inputDelayInvalid(pin);
   if (ref_pin && graph_) {
     // reference pins make graph edges from the ref pin to the input pin.
     graph_->verticesApply(ref_pin, [this] (Vertex *vertex) {
@@ -2072,7 +2072,17 @@ Sta::removeInputDelay(const Pin *pin,
                       Sdc *sdc)
 {
   sdc->removeInputDelay(pin, rf, clk, clk_rf, min_max);
-  search_->arrivalInvalid(pin);
+  inputDelayInvalid(pin);
+}
+
+void
+Sta::inputDelayInvalid(const Pin *pin)
+{
+  // A hierarchical pin has no vertex; its delay is on the leaf loads.
+  PinSet leaf_pins(network_);
+  findLeafLoadPins(pin, network_, &leaf_pins);
+  for (const Pin *leaf_pin : leaf_pins)
+    search_->arrivalInvalid(leaf_pin);
 }
 
 void
