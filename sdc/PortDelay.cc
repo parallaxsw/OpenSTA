@@ -102,7 +102,7 @@ InputDelay::InputDelay(const Pin *pin,
   PortDelay(pin, clk_edge, network),
   index_(index)
 {
-  findLeafLoadPins(pin, network, &leaf_pins_);
+  leaf_pins_ = findLeafLoadPins(pin, network);
 }
 
 ////////////////////////////////////////////////////////////////
@@ -113,7 +113,7 @@ OutputDelay::OutputDelay(const Pin *pin,
   PortDelay(pin, clk_edge, network)
 {
   if (network)
-    findLeafDriverPins(pin, network, &leaf_pins_);
+    leaf_pins_ = findLeafDriverPins(pin, network);
 }
 
 ////////////////////////////////////////////////////////////////

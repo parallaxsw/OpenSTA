@@ -2827,28 +2827,28 @@ WriteSdc::writeGetPins(const PinSet *pins,
                        bool map_hpin_to_drvr) const
 {
   if (map_hpins_) {
-    PinSet leaf_pins(network_);;
+    PinSet leaf_pins(network_);
     for (const Pin *pin : *pins) {
       if (network_->isHierarchical(pin)) {
         if (map_hpin_to_drvr)
-          findLeafDriverPins(const_cast<Pin*>(pin), network_, &leaf_pins);
+          leaf_pins.merge(findLeafDriverPins(pin, network_));
         else
-          findLeafLoadPins(const_cast<Pin*>(pin), network_, &leaf_pins);
+          leaf_pins.merge(findLeafLoadPins(pin, network_));
       }
       else
         leaf_pins.insert(pin);
     }
     PinSeq pins1 = sortByPathName(&leaf_pins, sdc_network_);
-    writeGetPins1(&pins1);
+    writeGetPins(&pins1);
   }
   else {
     PinSeq pins1 = sortByPathName(pins, sdc_network_);
-    writeGetPins1(&pins1);
+    writeGetPins(&pins1);
   }
 }
 
 void
-WriteSdc::writeGetPins1(PinSeq *pins) const
+WriteSdc::writeGetPins(PinSeq *pins) const
 {
   bool multiple = pins->size() > 1;
   if (multiple)
@@ -2877,10 +2877,13 @@ void
 WriteSdc::writeGetPin(const Pin *pin,
                       bool map_hpin_to_drvr) const
 {
-  if (map_hpins_ && network_->isHierarchical(pin)) {
-    PinSet pins(network_);
-    pins.insert(const_cast<Pin*>(pin));
-    writeGetPins(&pins, map_hpin_to_drvr);
+  if (map_hpins_
+      && network_->isHierarchical(pin)) {
+    PinSet leaf_pins = map_hpin_to_drvr
+      ? findLeafDriverPins(pin, network_)
+      : findLeafLoadPins(pin, network_);
+    PinSeq pins1 = sortByPathName(&leaf_pins, sdc_network_);
+    writeGetPins(&pins1);
   }
   else
     writeGetPin(pin);

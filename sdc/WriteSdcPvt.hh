@@ -212,7 +212,7 @@ public:
                    bool map_hpin_to_drvr) const;
   void writeGetPins(const PinSet *pins,
                     bool map_hpin_to_drvr) const;
-  void writeGetPins1(PinSeq *pins) const;
+  void writeGetPins(PinSeq *pins) const;
   void writeClockKey(const Clock *clk) const;
   float scaleTime(float time) const;
   float scaleCapacitance(float cap) const;

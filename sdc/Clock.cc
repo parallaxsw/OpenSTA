@@ -91,7 +91,7 @@ Clock::makeLeafPins(const Network *network)
 {
   leaf_pins_.clear();
   for (const Pin *pin : pins_)
-    findLeafDriverPins(pin, network, &leaf_pins_);
+    leaf_pins_.merge(findLeafDriverPins(pin, network));
 }
 
 void
@@ -446,9 +446,7 @@ Clock::srcPinVertices(VertexSet &src_vertices,
 {
   if (network->isHierarchical(src_pin_)) {
     // Use the clocks on a non-hierarchical pin on the same net.
-    PinSet leaf_pins(network);
-    findLeafDriverPins(src_pin_, network, &leaf_pins);
-    for (const Pin *pin : leaf_pins) {
+    for (const Pin *pin : findLeafDriverPins(src_pin_, network)) {
       graph->verticesApply(pin, [&src_vertices] (Vertex *vertex) {
         src_vertices.insert(vertex);
       });

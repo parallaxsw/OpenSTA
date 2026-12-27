@@ -2079,9 +2079,7 @@ void
 Sta::inputDelayInvalid(const Pin *pin)
 {
   // A hierarchical pin has no vertex; its delay is on the leaf loads.
-  PinSet leaf_pins(network_);
-  findLeafLoadPins(pin, network_, &leaf_pins);
-  for (const Pin *leaf_pin : leaf_pins)
+  for (const Pin *leaf_pin : findLeafLoadPins(pin, network_))
     search_->arrivalInvalid(leaf_pin);
 }
 

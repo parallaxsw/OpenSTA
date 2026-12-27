@@ -6857,11 +6857,11 @@ Sdc::clkHpinDisablesChanged(const Pin *pin)
 // If the pin is hierarchical, the leaf pins are:
 //   hierarchical  input - load pins  inside the hierarchical instance
 //   hierarchical output - load pins outside the hierarchical instance
-void
+PinSet
 findLeafLoadPins(const Pin *pin,
-                 const Network *network,
-                 PinSet *leaf_pins)
+                 const Network *network)
 {
+  PinSet leaf_pins(network);
   if (network->isHierarchical(pin)) {
     const PortDirection *dir = network->direction(pin);
     bool is_input = dir->isAnyInput();
@@ -6874,23 +6874,24 @@ findLeafLoadPins(const Pin *pin,
       if (((is_input && is_inside)
            || (is_output && !is_inside))
           && network->isLoad(pin1))
-        leaf_pins->insert(pin1);
+        leaf_pins.insert(pin1);
     }
     delete pin_iter;
   }
   else
-    leaf_pins->insert(pin);
+    leaf_pins.insert(pin);
+  return leaf_pins;
 }
 
 // Find the leaf driver pins corresponding to pin.
 // If the pin is hierarchical, the leaf pins are:
 //   hierarchical  input - driver pins outside the hierarchical instance
 //   hierarchical output - driver pins  inside the hierarchical instance
-void
+PinSet
 findLeafDriverPins(const Pin *pin,
-                   const Network *network,
-                   PinSet *leaf_pins)
+                   const Network *network)
 {
+  PinSet leaf_pins(network);
   if (network->isHierarchical(pin)) {
     const PortDirection *dir = network->direction(pin);
     bool is_input = dir->isAnyInput();
@@ -6903,12 +6904,13 @@ findLeafDriverPins(const Pin *pin,
       if (((is_input && !is_inside)
            || (is_output && is_inside))
           && network->isDriver(pin1))
-        leaf_pins->insert(pin1);
+        leaf_pins.insert(pin1);
     }
     delete pin_iter;
   }
   else
-    leaf_pins->insert(pin);
+    leaf_pins.insert(pin);
+  return leaf_pins;
 }
 
 ////////////////////////////////////////////////////////////////

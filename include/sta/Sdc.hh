@@ -219,14 +219,12 @@ using ArcDelayAnnotationMap =
   std::unordered_map<ArcAnnotationKey, RiseFallMinMax,
                      ArcAnnotationHash, ArcAnnotationEqual>;
 
-void
+PinSet
 findLeafLoadPins(const Pin *pin,
-                 const Network *network,
-                 PinSet *leaf_pins);
-void
+                 const Network *network);
+PinSet
 findLeafDriverPins(const Pin *pin,
-                   const Network *network,
-                   PinSet *leaf_pins);
+                   const Network *network);
 
 class Sdc : public StaState
 {
