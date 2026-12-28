@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <utility>
+
 #include "ArcDcalcWaveforms.hh"
 #include "LumpedCapDelayCalc.hh"
 
@@ -72,25 +74,22 @@ public:
 protected:
   using Region = std::vector<double>;
 
-  void gateDelaySlew(const LibertyLibrary *drvr_library,
-                     // Return values.
-                     double &gate_delay,
-                     double &drvr_slew);
+  // Returns {gate_delay, drvr_slew}.
+  std::pair<double, double>
+  gateDelaySlew(const LibertyLibrary *drvr_library);
   void initRegions(const LibertyLibrary *drvr_library,
                    const RiseFall *rf);
   void findCsmWaveform();
-  void loadDelaySlew(const Pin *load_pin,
-                     const LibertyLibrary *drvr_library,
-                     double drvr_slew,
-                     // Return values.
-                     double &wire_delay,
-                     double &load_slew);
-  void loadDelaySlew(const Pin *load_pin,
-                     double &drvr_slew,
-                     float elmore,
-                     // Return values.
-                     double &delay,
-                     double &slew);
+  // Returns {wire_delay, load_slew} after threshold adjustment.
+  std::pair<double, double>
+  loadDelaySlew(const Pin *load_pin,
+                const LibertyLibrary *drvr_library,
+                double drvr_slew);
+  // Returns {delay, slew} before threshold adjustment.
+  std::pair<double, double>
+  loadDelaySlew(const Pin *load_pin,
+                double drvr_slew,
+                float elmore);
   double findVlTime(double v,
                     double elmore);
   bool makeWaveformPreamble(const Pin *in_pin,
@@ -108,13 +107,10 @@ protected:
                             const Pin *load_pin,
                             const Scene *scene,
                             const MinMax *min_max);
-  void vLoad(double t,
-             double elmore,
-             // Return values.
-             double &vl,
-             double &dvl_dt);
-  double vLoad(double t,
-               double elmore);
+  // Returns {vl, dvl_dt}: the load voltage and its time derivative.
+  std::pair<double, double>
+  vLoad(double t,
+        double elmore);
   void fail(std::string_view reason);
 
   const Pin *drvr_pin_;
