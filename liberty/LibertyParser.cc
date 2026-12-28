@@ -471,57 +471,32 @@ LibertyGroup::findAttrString(std::string_view attr_name) const
   return null_string;
 }
 
-void
-LibertyGroup::findAttrFloat(std::string_view attr_name,
-                            // Return values.
-                            float &value,
-                            bool &exists) const
+std::optional<float>
+LibertyGroup::findAttrFloat(std::string_view attr_name) const
 {
   const LibertySimpleAttr *attr = findSimpleAttr(attr_name);
-  if (attr) {
-    const LibertyAttrValue &attr_value = attr->value();
-    if (attr_value.isFloat()) {
-      auto [value1, exists1] = attr_value.floatValue();
-      value = value1;
-      exists = exists1;
-      return;
-    }
-    else {
-      // Possibly quoted string float.
-      const std::string &float_str = attr_value.stringValue();
-      auto [value1, valid1] = stringFloat(float_str);
-      value = value1;
-      exists = valid1;
-      return;
-    }
-  }
-  exists = false;
+  if (attr)
+    return attr->value().floatValue();
+  return std::nullopt;
 }
 
-void
-LibertyGroup::findAttrInt(std::string_view attr_name,
-                          // Return values.
-                          int &value,
-                          bool &exists) const
+std::optional<int>
+LibertyGroup::findAttrInt(std::string_view attr_name) const
 {
   const LibertySimpleAttr *attr = findSimpleAttr(attr_name);
   if (attr) {
     const LibertyAttrValue &attr_value = attr->value();
     if (attr_value.isFloat()) {
-      auto [value1, exists1] = attr_value.floatValue();
-      value = static_cast<int>(value1);
-      exists = exists1;
-      return;
+      if (auto value = attr_value.floatValue())
+        return static_cast<int>(*value);
     }
     else {
-      const std::string &int_str = attr_value.stringValue();
-      auto [value1, valid1] = stringLong(int_str);
-      value = value1;
-      exists = valid1;
-      return;
+      auto [value, valid] = stringLong(attr_value.stringValue());
+      if (valid)
+        return static_cast<int>(value);
     }
   }
-  exists = false;
+  return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////
@@ -581,13 +556,15 @@ LibertyAttrValue::isString() const
   return !string_value_.empty();
 }
 
-std::pair<float, bool>
+std::optional<float>
 LibertyAttrValue::floatValue() const
 {
-  if (string_value_.empty())
-    return {float_value_, true};
-  else
-    return stringFloat(string_value_);
+  if (isFloat())
+    return float_value_;
+  auto [value, valid] = stringFloat(string_value_);
+  if (valid)
+    return value;
+  return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////
