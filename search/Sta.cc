@@ -5156,8 +5156,7 @@ Sta::makeInstanceAfter(const Instance *inst)
         LibertyPort *lib_port = port_iter.next();
         Pin *pin = network_->findPin(inst, lib_port);
         if (pin) {
-          Vertex *vertex, *bidir_drvr_vertex;
-          graph_->makePinVertices(pin, vertex, bidir_drvr_vertex);
+          auto [vertex, bidir_drvr_vertex] = graph_->makePinVertices(pin);
           if (vertex)
             search_->endpointInvalid(vertex);
           if (bidir_drvr_vertex)
@@ -5176,8 +5175,7 @@ void
 Sta::makePortPinAfter(Pin *pin)
 {
   if (graph_) {
-    Vertex *vertex, *bidir_drvr_vertex;
-    graph_->makePinVertices(pin, vertex, bidir_drvr_vertex);
+    graph_->makePinVertices(pin);
     for (auto &[name, parasitics] : parasitics_name_map_)
       parasitics->ensureParasitics(pin);
   }

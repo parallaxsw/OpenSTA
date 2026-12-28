@@ -452,20 +452,11 @@ Graph::id(const Vertex *vertex) const
   return vertices_->objectId(vertex);
 }
 
-void
+std::pair<Vertex*, Vertex*>
 Graph::makePinVertices(Pin *pin)
 {
-  Vertex *vertex, *bidir_drvr_vertex;
-  makePinVertices(pin, vertex, bidir_drvr_vertex);
-}
-
-void
-Graph::makePinVertices(Pin *pin,
-                       Vertex *&vertex,
-                       Vertex *&bidir_drvr_vertex)
-{
-  vertex = nullptr;
-  bidir_drvr_vertex = nullptr;
+  Vertex *vertex = nullptr;
+  Vertex *bidir_drvr_vertex = nullptr;
   const PortDirection *dir = network_->direction(pin);
   if (!dir->isPowerGround()) {
     bool is_reg_clk = network_->isRegClkPin(pin);
@@ -476,6 +467,7 @@ Graph::makePinVertices(Pin *pin,
       pin_bidirect_drvr_vertex_map_[pin] = bidir_drvr_vertex;
     }
   }
+  return {vertex, bidir_drvr_vertex};
 }
 
 Vertex *
@@ -614,35 +606,28 @@ Graph::deleteOutEdge(Vertex *vertex,
     Graph::edge(next)->vertex_out_prev_ = prev;
 }
 
-void
+std::pair<Edge*, const TimingArc*>
 Graph::gateEdgeArc(const Pin *in_pin,
                    const RiseFall *in_rf,
                    const Pin *drvr_pin,
-                   const RiseFall *drvr_rf,
-                   // Return values.
-                   Edge *&edge,
-                   const TimingArc *&arc) const
+                   const RiseFall *drvr_rf) const
 {
   Vertex *in_vertex = pinLoadVertex(in_pin);
   Vertex *drvr_vertex = pinDrvrVertex(drvr_pin);
   // Iterate over load drivers to avoid driver fanout^2.
   VertexInEdgeIterator edge_iter(drvr_vertex, this);
   while (edge_iter.hasNext()) {
-    Edge *edge1 = edge_iter.next();
-    if (edge1->from(this) == in_vertex) {
-      TimingArcSet *arc_set = edge1->timingArcSet();
-      for (TimingArc *arc1 : arc_set->arcs()) {
-        if (arc1->fromEdge()->asRiseFall() == in_rf
-            && arc1->toEdge()->asRiseFall() == drvr_rf) {
-          edge = edge1;
-          arc = arc1;
-          return;
-        }
+    Edge *edge = edge_iter.next();
+    if (edge->from(this) == in_vertex) {
+      TimingArcSet *arc_set = edge->timingArcSet();
+      for (const TimingArc *arc : arc_set->arcs()) {
+        if (arc->fromEdge()->asRiseFall() == in_rf
+            && arc->toEdge()->asRiseFall() == drvr_rf)
+          return {edge, arc};
       }
     }
   }
-  edge = nullptr;
-  arc = nullptr;
+  return {nullptr, nullptr};
 }
 
 ////////////////////////////////////////////////////////////////
@@ -989,29 +974,23 @@ Graph::initArcDelays(Edge *edge)
 
 ////////////////////////////////////////////////////////////////
 
-void
+// High = rise, low = fall.
+std::pair<Edge*, TimingArc*>
 Graph::minPulseWidthArc(Vertex *vertex,
-                        // high = rise, low = fall
-                        const RiseFall *hi_low,
-                        // Return values.
-                        Edge *&edge,
-                        TimingArc *&arc)
+                        const RiseFall *hi_low)
 {
   VertexOutEdgeIterator edge_iter(vertex, this);
   while (edge_iter.hasNext()) {
-    edge = edge_iter.next();
+    Edge *edge = edge_iter.next();
     TimingArcSet *arc_set = edge->timingArcSet();
     if (arc_set->role() == TimingRole::width()) {
-      for (TimingArc *arc1 : arc_set->arcs()) {
-        if (arc1->fromEdge()->asRiseFall() == hi_low) {
-          arc = arc1;
-          return;
-        }
+      for (TimingArc *arc : arc_set->arcs()) {
+        if (arc->fromEdge()->asRiseFall() == hi_low)
+          return {edge, arc};
       }
     }
   }
-  edge = nullptr;
-  arc = nullptr;
+  return {nullptr, nullptr};
 }
 
 std::optional<float>

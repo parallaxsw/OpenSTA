@@ -72,9 +72,7 @@ makeArcDcalcArg(std::string_view inst_name,
             input_delay = sta->units()->timeUnit()->userToSta(input_delay);
 
             const Graph *graph = sta->graph();
-            Edge *edge;
-            const TimingArc *arc;
-            graph->gateEdgeArc(in_pin, in_rf, drvr_pin, drvr_rf, edge, arc);
+            auto [edge, arc] = graph->gateEdgeArc(in_pin, in_rf, drvr_pin, drvr_rf);
             if (edge)
               return ArcDcalcArg(in_pin, drvr_pin, edge, arc, input_delay);
             else {

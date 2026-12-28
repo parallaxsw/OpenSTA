@@ -335,9 +335,7 @@ minPulseWidth(const Path *path,
     DcalcAPIndex dcalc_ap = path->dcalcAnalysisPtIndex(sta);
     Vertex *vertex = path->vertex(sta);
     Graph *graph = sta->graph();
-    Edge *edge;
-    TimingArc *arc;
-    graph->minPulseWidthArc(vertex, rf, edge, arc);
+    auto [edge, arc] = graph->minPulseWidthArc(vertex, rf);
     if (edge) {
       min_width = delayAsFloat(graph->arcDelay(edge, arc, dcalc_ap), min_max, sta);
       exists = true;

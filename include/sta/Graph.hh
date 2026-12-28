@@ -28,7 +28,10 @@
 #include <map>
 #include <mutex>
 #include <optional>
+<<<<<<< HEAD
 #include <vector>
+=======
+>>>>>>> d418d9bf (return values)
 #include <utility>
 
 #include "Delay.hh"
@@ -72,10 +75,9 @@ public:
   // Bidirect pins have two vertices.
   Vertex *vertex(VertexId vertex_id) const;
   VertexId id(const Vertex *vertex) const;
-  void makePinVertices(Pin *pin);
-  void makePinVertices(Pin *pin,
-                       Vertex *&vertex,
-                       Vertex *&bidir_drvr_vertex);
+  // Returns the new {pin_vertex, bidir_drvr_vertex}, with nullptr for absent vertices.
+  std::pair<Vertex*, Vertex*>
+  makePinVertices(Pin *pin);
   // Returns {pin_vertex, bidir_drvr_vertex}, with nullptr for absent vertices.
   // For bidirectional pins, pin_vertex is the load vertex.
   std::pair<Vertex*, Vertex*>
@@ -136,14 +138,12 @@ public:
   void makeWireEdgesThruPin(const Pin *hpin);
   void makeWireEdgesFromPin(const Pin *drvr_pin);
   void deleteEdge(Edge *edge);
-  // Find the edge and timing arc on a gate between in_pin and drvr_pin.
-  void gateEdgeArc(const Pin *in_pin,
-                   const RiseFall *in_rf,
-                   const Pin *drvr_pin,
-                   const RiseFall *drvr_rf,
-                   // Return values.
-                   Edge *&edge,
-                   const TimingArc *&arc) const;
+  // Returns {edge, arc} on a gate, or {nullptr, nullptr} when no arc matches.
+  std::pair<Edge*, const TimingArc*>
+  gateEdgeArc(const Pin *in_pin,
+              const RiseFall *in_rf,
+              const Pin *drvr_pin,
+              const RiseFall *drvr_rf) const;
 
   ArcDelay arcDelay(const Edge *edge,
                     const TimingArc *arc,
@@ -176,6 +176,7 @@ public:
                              DcalcAPIndex ap_index,
                              bool annotated);
 
+<<<<<<< HEAD
   void minPulseWidthArc(Vertex *vertex,
                         const RiseFall *hi_low,
                         // Return values.
@@ -190,6 +191,22 @@ public:
   setPinPeriodAnnotation(const Pin *pin,
                          DcalcAPIndex ap_index,
                          float period);
+=======
+  // Both return {edge, arc}, or {nullptr, nullptr} when no arc matches.
+  std::pair<Edge*, TimingArc*>
+  minPulseWidthArc(Vertex *vertex,
+                   const RiseFall *hi_low);
+  std::pair<Edge*, TimingArc*>
+  minPeriodArc(Vertex *vertex,
+               const RiseFall *rf);
+  // Returns the SDF period check annotation, if present.
+  std::optional<float>
+  periodCheckAnnotation(const Pin *pin,
+                        DcalcAPIndex ap_index) const;
+  void setPeriodCheckAnnotation(const Pin *pin,
+                                DcalcAPIndex ap_index,
+                                float period);
+>>>>>>> d418d9bf (return values)
 
   // Remove all delay and slew annotations.
   void removeDelaySlewAnnotations();
