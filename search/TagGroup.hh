@@ -25,6 +25,8 @@
 #pragma once
 
 #include <atomic>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "Delay.hh"
@@ -62,10 +64,8 @@ public:
   bool hasLoopTag() const { return has_loop_tag_; }
   bool ownPathMap() const { return own_path_map_; }
   size_t pathCount() const { return path_index_map_->size(); }
-  void pathIndex(Tag *tag,
-                 size_t &path_index,
-                 bool &exists) const;
-  size_t pathIndex(Tag *tag) const;
+  std::optional<size_t>
+  pathIndex(Tag *tag) const;
   PathIndexMap *pathIndexMap() const { return path_index_map_; }
   bool hasTag(Tag *tag) const;
   void incrRefCount();
@@ -119,11 +119,9 @@ public:
   bool hasFilterTag() const { return has_filter_tag_; }
   bool hasLoopTag() const { return has_loop_tag_; }
   bool hasPropagatedClk() const { return has_propagated_clk_; }
-  Path *tagMatchPath(Tag *tag);
-  void tagMatchPath(Tag *tag,
-                    // Return values.
-                    Path *&match,
-                    size_t &path_index);
+  // Returns {path, path_index}, or {nullptr, 0} if there is no match.
+  std::pair<Path*, size_t>
+  tagMatchPath(Tag *tag);
   Arrival arrival(size_t path_index) const;
   // prev_path == hull
   void setArrival(Tag *tag,

@@ -29,6 +29,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "ArcDelayCalc.hh"
@@ -3676,10 +3677,7 @@ Slack
 Sta::worstSlack(const MinMax *min_max)
 {
   searchPreamble();
-  Slack worst_slack;
-  Vertex *worst_vertex;
-  search_->worstSlack(min_max, worst_slack, worst_vertex);
-  return worst_slack;
+  return search_->worstSlack(min_max).first;
 }
 
 void
@@ -3689,7 +3687,7 @@ Sta::worstSlack(const MinMax *min_max,
                 Vertex *&worst_vertex)
 {
   searchPreamble();
-  search_->worstSlack(min_max, worst_slack, worst_vertex);
+  std::tie(worst_slack, worst_vertex) = search_->worstSlack(min_max);
 }
 
 void
@@ -3700,7 +3698,7 @@ Sta::worstSlack(const Scene *scene,
                 Vertex *&worst_vertex)
 {
   searchPreamble();
-  search_->worstSlack(scene, min_max, worst_slack, worst_vertex);
+  std::tie(worst_slack, worst_vertex) = search_->worstSlack(scene, min_max);
 }
 
 ////////////////////////////////////////////////////////////////

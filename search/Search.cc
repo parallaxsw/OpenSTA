@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <vector>
 
 #include "Bfs.hh"
@@ -1342,7 +1343,7 @@ Search::arrivalsChanged(Vertex *vertex,
       return true;
     for (auto const [tag1, path_index1] : *tag_group->pathIndexMap()) {
       Path *path1 = &paths1[path_index1];
-      Path *path2 = tag_bldr->tagMatchPath(tag1);
+      Path *path2 = tag_bldr->tagMatchPath(tag1).first;
       if (path2 == nullptr
           || path1->tag(this) != path2->tag(this)
           || !delayEqual(path1->arrival(), path2->arrival(), this)
@@ -1381,9 +1382,7 @@ ArrivalVisitor::visitFromToPath(const Pin * /* from_pin */,
   debugPrint(debug_, "search", 3, "  to tag  : {}", to_tag->to_string(this));
   const ClkInfo *to_clk_info = to_tag->clkInfo();
   bool to_is_clk = to_tag->isClock();
-  Path *match;
-  size_t path_index;
-  tag_bldr_->tagMatchPath(to_tag, match, path_index);
+  auto [match, path_index] = tag_bldr_->tagMatchPath(to_tag);
   if (match == nullptr
       || delayGreater(to_arrival, match->arrival(), min_max, this)) {
     debugPrint(debug_, "search", 3, "   {} + {} = {} {} {}",
@@ -1394,12 +1393,11 @@ ArrivalVisitor::visitFromToPath(const Pin * /* from_pin */,
                             arc);
     if (crpr_active_ && !has_fanin_one_ && to_clk_info->hasCrprClkPin()
         && !to_is_clk) {
-      tag_bldr_no_crpr_->tagMatchPath(to_tag, match, path_index);
-      if (match == nullptr
-          || delayGreater(to_arrival, match->arrival(), min_max, this)) {
-        tag_bldr_no_crpr_->setMatchPath(match, path_index, to_tag, to_arrival,
-                                        from_path, edge, arc);
-      }
+      auto [match_no_crpr, path_index_no_crpr] = tag_bldr_no_crpr_->tagMatchPath(to_tag);
+      if (match_no_crpr == nullptr
+          || delayGreater(to_arrival, match_no_crpr->arrival(), min_max, this))
+        tag_bldr_no_crpr_->setMatchPath(match_no_crpr, path_index_no_crpr, to_tag,
+                                        to_arrival, from_path, edge, arc);
     }
   }
   return true;
@@ -1417,7 +1415,7 @@ ArrivalVisitor::pruneCrprArrivals()
     bool deleted_tag = false;
     if (!tag->isClock()
         && clk_info->hasCrprClkPin()) {
-      Path *path_no_crpr = tag_bldr_no_crpr_->tagMatchPath(tag);
+      Path *path_no_crpr = tag_bldr_no_crpr_->tagMatchPath(tag).first;
       if (path_no_crpr
           && path_no_crpr->tag(this) != tag) {
         Arrival max_arrival = path_no_crpr->arrival();
@@ -1804,12 +1802,11 @@ Search::seedInputDelayArrival(const Pin *pin,
           Path *ref_path = ref_path_iter.next();
           if (ref_path->isClock(this)
               && (clk == nullptr || ref_path->clock(this) == clk)) {
-            float ref_arrival, ref_insertion, ref_latency;
-            inputDelayRefPinArrival(ref_path, ref_path->clkEdge(this), min_max, sdc,
-                                    ref_arrival, ref_insertion, ref_latency);
-            seedInputDelayArrival(pin, input_delay, ref_path->clkEdge(this),
-                                  ref_arrival, ref_insertion, ref_latency,
-                                  is_segment_start, min_max, scene, tag_bldr);
+            const ClockEdge *ref_clk_edge = ref_path->clkEdge(this);
+            auto [arrival, insertion, latency]
+              = inputDelayRefPinArrival(ref_path, ref_clk_edge, min_max, sdc);
+            seedInputDelayArrival(pin, input_delay, ref_clk_edge, arrival, insertion,
+                                  latency, is_segment_start, min_max, scene, tag_bldr);
           }
         }
       }
@@ -1818,12 +1815,10 @@ Search::seedInputDelayArrival(const Pin *pin,
   else {
     for (Scene *scene : mode->scenes()) {
       for (const MinMax *min_max : MinMax::range()) {
-        float clk_arrival, clk_insertion, clk_latency;
-        inputDelayClkArrival(input_delay, clk_edge, min_max, scene, mode,
-                             clk_arrival, clk_insertion, clk_latency);
-        seedInputDelayArrival(pin, input_delay, clk_edge, clk_arrival,
-                              clk_insertion, clk_latency, is_segment_start,
-                              min_max, scene, tag_bldr);
+        auto [arrival, insertion, latency]
+          = inputDelayClkArrival(input_delay, clk_edge, min_max, scene, mode);
+        seedInputDelayArrival(pin, input_delay, clk_edge, arrival, insertion, latency,
+                              is_segment_start, min_max, scene, tag_bldr);
       }
     }
   }
@@ -1831,31 +1826,26 @@ Search::seedInputDelayArrival(const Pin *pin,
 
 // Input delays with -reference_pin use the clock network latency
 // from the clock source to the reference pin.
-void
+Search::InputDelayArrival
 Search::inputDelayRefPinArrival(Path *ref_path,
                                 const ClockEdge *clk_edge,
                                 const MinMax *min_max,
-                                const Sdc *sdc,
-                                // Return values.
-                                float &ref_arrival,
-                                float &ref_insertion,
-                                float &ref_latency)
+                                const Sdc *sdc)
 {
   Clock *clk = clk_edge->clock();
   if (clk->isPropagated()) {
     const ClkInfo *clk_info = ref_path->clkInfo(this);
-    ref_arrival = delayAsFloat(ref_path->arrival(), min_max, this);
-    ref_insertion = delayAsFloat(clk_info->insertion(), min_max, this);
-    ref_latency = clk_info->latency();
+    return {delayAsFloat(ref_path->arrival(), min_max, this),
+            delayAsFloat(clk_info->insertion(), min_max, this),
+            clk_info->latency()};
   }
   else {
     const RiseFall *clk_rf = clk_edge->transition();
     const EarlyLate *early_late = min_max;
     // Input delays from ideal clk reference pins include clock
     // insertion delay but not latency.
-    ref_insertion = sdc->clockInsertion(clk, clk_rf, min_max, early_late);
-    ref_arrival = clk_edge->time() + ref_insertion;
-    ref_latency = 0.0;
+    float insertion = sdc->clockInsertion(clk, clk_rf, min_max, early_late);
+    return {clk_edge->time() + insertion, insertion, 0.0F};
   }
 }
 
@@ -1906,36 +1896,31 @@ Search::seedInputDelayArrival(const Pin *pin,
     tag_bldr->setArrival(tag, arrival);
 }
 
-void
+Search::InputDelayArrival
 Search::inputDelayClkArrival(InputDelay *input_delay,
                              const ClockEdge *clk_edge,
                              const MinMax *min_max,
                              const Scene *scene,
-                             const Mode *mode,
-                             // Return values.
-                             float &clk_arrival,
-                             float &clk_insertion,
-                             float &clk_latency)
+                             const Mode *mode)
 {
-  clk_arrival = 0.0;
-  clk_insertion = 0.0;
-  clk_latency = 0.0;
+  InputDelayArrival result{};
+  auto &[arrival, insertion, latency] = result;
   if (input_delay && clk_edge) {
-    clk_arrival = clk_edge->time();
+    arrival = clk_edge->time();
     Clock *clk = clk_edge->clock();
     const RiseFall *clk_rf = clk_edge->transition();
     if (!input_delay->sourceLatencyIncluded()) {
       const EarlyLate *early_late = min_max;
-      clk_insertion = delayAsFloat(clockInsertion(clk, clk->defaultPin(),
-                                                  clk_rf, min_max, early_late,
-                                                  scene));
-      clk_arrival += clk_insertion;
+      insertion = delayAsFloat(clockInsertion(clk, clk->defaultPin(), clk_rf, min_max,
+                                              early_late, scene));
+      arrival += insertion;
     }
     if (!clk->isPropagated() && !input_delay->networkLatencyIncluded()) {
-      clk_latency = mode->sdc()->clockLatency(clk, clk_rf, min_max);
-      clk_arrival += clk_latency;
+      latency = mode->sdc()->clockLatency(clk, clk_rf, min_max);
+      arrival += latency;
     }
   }
+  return result;
 }
 
 Tag *
@@ -3517,9 +3502,9 @@ RequiredVisitor::visitFromToPath(const Pin *,
     const MinMax *req_min = min_max->opposite();
     TagGroup *to_tag_group = search_->tagGroup(to_vertex);
     // Check to see if to_tag was pruned.
-    if (to_tag_group && to_tag_group->hasTag(to_tag)) {
-      size_t to_path_index = to_tag_group->pathIndex(to_tag);
-      Path &to_path = to_vertex->paths()[to_path_index];
+    if (auto to_path_index = to_tag_group ? to_tag_group->pathIndex(to_tag)
+                                         : std::nullopt) {
+      Path &to_path = to_vertex->paths()[*to_path_index];
       const Required &to_required = to_path.required();
       Required from_required = delayDiff(to_required, arc_delay, this);
       debugPrint(debug_, "search", 3, "  to tag   {:2}: {}",
@@ -3874,25 +3859,19 @@ Search::tnsNotifyBefore(Vertex *vertex)
 
 ////////////////////////////////////////////////////////////////
 
-void
-Search::worstSlack(const MinMax *min_max,
-                   // Return values.
-                   Slack &worst_slack,
-                   Vertex *&worst_vertex)
+std::pair<Slack, Vertex*>
+Search::worstSlack(const MinMax *min_max)
 {
   worstSlackPreamble();
-  worst_slacks_->worstSlack(min_max, worst_slack, worst_vertex);
+  return worst_slacks_->worstSlack(min_max);
 }
 
-void
+std::pair<Slack, Vertex*>
 Search::worstSlack(const Scene *scene,
-                   const MinMax *min_max,
-                   // Return values.
-                   Slack &worst_slack,
-                   Vertex *&worst_vertex)
+                   const MinMax *min_max)
 {
   worstSlackPreamble();
-  worst_slacks_->worstSlack(scene, min_max, worst_slack, worst_vertex);
+  return worst_slacks_->worstSlack(scene, min_max);
 }
 
 void

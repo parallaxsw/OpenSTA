@@ -27,6 +27,7 @@
 #include <atomic>
 #include <mutex>
 #include <unordered_set>
+#include <utility>
 
 #include "Delay.hh"
 #include "GraphClass.hh"
@@ -149,15 +150,11 @@ public:
                            const MinMax *min_max);
   // Worst endpoint slack and vertex.
   // Incrementally updated.
-  void worstSlack(const MinMax *min_max,
-                  // Return values.
-                  Slack &worst_slack,
-                  Vertex *&worst_vertex);
-  void worstSlack(const Scene *scene,
-                  const MinMax *min_max,
-                  // Return values.
-                  Slack &worst_slack,
-                  Vertex *&worst_vertex);
+  std::pair<Slack, Vertex*>
+  worstSlack(const MinMax *min_max);
+  std::pair<Slack, Vertex*>
+  worstSlack(const Scene *scene,
+             const MinMax *min_max);
   // Clock arrival respecting ideal clock insertion delay and latency.
   Arrival clkPathArrival(const Path *clk_path) const;
   Arrival clkPathArrival(const Path *clk_path,
@@ -480,23 +477,23 @@ protected:
                              const MinMax *min_max,
                              Scene *scene,
                              TagGroupBldr *tag_bldr);
-  void inputDelayClkArrival(InputDelay *input_delay,
-                            const ClockEdge *clk_edge,
-                            const MinMax *min_max,
-                            const Scene *scene,
-                            const Mode *mode,
-                            // Return values.
-                            float &clk_arrival,
-                            float &clk_insertion,
-                            float &clk_latency);
-  void inputDelayRefPinArrival(Path *ref_path,
-                               const ClockEdge *clk_edge,
-                               const MinMax *min_max,
-                               const Sdc *sdc,
-                               // Return values.
-                               float &ref_arrival,
-                               float &ref_insertion,
-                               float &ref_latency);
+  struct InputDelayArrival
+  {
+    float arrival;
+    float insertion;
+    float latency;
+  };
+  InputDelayArrival
+  inputDelayClkArrival(InputDelay *input_delay,
+                       const ClockEdge *clk_edge,
+                       const MinMax *min_max,
+                       const Scene *scene,
+                       const Mode *mode);
+  InputDelayArrival
+  inputDelayRefPinArrival(Path *ref_path,
+                          const ClockEdge *clk_edge,
+                          const MinMax *min_max,
+                          const Sdc *sdc);
   Tag *inputDelayTag(const Pin *pin,
                      const RiseFall *rf,
                      const ClockEdge *clk_edge,

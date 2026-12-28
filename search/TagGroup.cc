@@ -99,24 +99,13 @@ TagGroup::hasTag(Tag *tag) const
   return path_index_map_->contains(tag);
 }
 
-size_t
+std::optional<size_t>
 TagGroup::pathIndex(Tag *tag) const
 {
-  size_t path_index;
-  bool exists;
-  findKeyValue(path_index_map_, tag, path_index, exists);
-  if (exists)
-    return path_index;
-  else
-    return 0;
-}
-
-void
-TagGroup::pathIndex(Tag *tag,
-                    size_t &path_index,
-                    bool &exists) const
-{
-  findKeyValue(path_index_map_, tag, path_index, exists);
+  auto it = path_index_map_->find(tag);
+  if (it != path_index_map_->end())
+    return it->second;
+  return std::nullopt;
 }
 
 void
@@ -180,32 +169,18 @@ TagGroupBldr::reportArrivalEntries() const
   pathIndexMapReport(&path_index_map_, sta_);
 }
 
-Path *
+std::pair<Path*, size_t>
 TagGroupBldr::tagMatchPath(Tag *tag)
-{
-  Path *match;
-  size_t path_index;
-  tagMatchPath(tag, match, path_index);
-  return match;
-}
-
-void
-TagGroupBldr::tagMatchPath(Tag *tag,
-                           // Return values.
-                           Path *&match,
-                           size_t &path_index)
 {
   // Find matching group tag.
   // Match is not necessarily equal to original tag because it
   // must only satisfy tagMatch.
-  bool exists;
-  findKeyValue(path_index_map_, tag, path_index, exists);
-  if (exists)
-    match = &paths_[path_index];
-  else {
-    match = nullptr;
-    path_index = 0;
+  auto it = path_index_map_.find(tag);
+  if (it != path_index_map_.end()) {
+    size_t path_index = it->second;
+    return {&paths_[path_index], path_index};
   }
+  return {nullptr, 0};
 }
 
 Arrival
@@ -219,9 +194,7 @@ TagGroupBldr::setArrival(Tag *tag,
                          const Arrival &arrival)
 {
   // Find matching group tag (not necessarily equal to original tag).
-  Path *match;
-  size_t path_index;
-  tagMatchPath(tag, match, path_index);
+  auto [match, path_index] = tagMatchPath(tag);
   setMatchPath(match, path_index, tag, arrival, nullptr, nullptr, nullptr);
 }
 
@@ -305,13 +278,11 @@ TagGroupBldr::copyPaths(TagGroup *tag_group,
                         Path *paths)
 {
   for (auto const [tag1, path_index1] : path_index_map_) {
-    size_t path_index2;
-    bool exists2;
-    tag_group->pathIndex(tag1, path_index2, exists2);
-    if (exists2) {
-      const Required required = paths[path_index2].required();
-      paths[path_index2] = paths_[path_index1];
-      paths[path_index2].setRequired(required);
+    if (auto path_index2 = tag_group->pathIndex(tag1)) {
+      Path &path = paths[*path_index2];
+      const Required required = path.required();
+      path = paths_[path_index1];
+      path.setRequired(required);
     }
     else
       sta_->report()->critical(1360, "tag group missing tag");
@@ -325,18 +296,13 @@ TagGroupBldr::copyPaths(TagGroup *tag_group,
                         Path *prev_paths)
 {
   for (auto const [tag1, path_index1] : path_index_map_) {
-    size_t path_index2;
-    bool exists2;
-    tag_group->pathIndex(tag1, path_index2, exists2);
-    if (exists2) {
-      paths[path_index2] = paths_[path_index1];
+    if (auto path_index2 = tag_group->pathIndex(tag1)) {
+      Path &path = paths[*path_index2];
+      path = paths_[path_index1];
       // Copy required time from prev path.
       if (prev_tag_group) {
-        size_t path_index3;
-        bool exists3;
-        prev_tag_group->pathIndex(tag1, path_index3, exists3);
-        if (exists3)
-          paths[path_index2].setRequired(prev_paths[path_index3].required());
+        if (auto path_index3 = prev_tag_group->pathIndex(tag1))
+          path.setRequired(prev_paths[*path_index3].required());
       }
     }
     else
