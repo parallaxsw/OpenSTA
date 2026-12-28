@@ -1433,11 +1433,10 @@ PrimaDelayCalc::dcalcResults()
       double drvr_slew = measuredSlew(drvr_times[threshold_vh],
                                       drvr_times[threshold_vl], unset);
 
-      ArcDelay gate_delay2(gate_delay);
-      Slew drvr_slew2(drvr_slew);
-      delaySlewPocv(dcalc_arg, drvr_idx, gate_delay2, drvr_slew2);
-      dcalc_result.setGateDelay(gate_delay2);
-      dcalc_result.setDrvrSlew(drvr_slew2);
+      auto [gate_delay_pocv, drvr_slew_pocv]
+        = delaySlewPocv(dcalc_arg, drvr_idx, gate_delay, drvr_slew);
+      dcalc_result.setGateDelay(gate_delay_pocv);
+      dcalc_result.setDrvrSlew(drvr_slew_pocv);
 
       debugPrint(debug_, "prima", 1, "{} gate delay {} slew {}",
                  network_->pathName(drvr_pin),
@@ -1469,12 +1468,12 @@ PrimaDelayCalc::dcalcResults()
   return dcalc_results;
 }
 
-// Fill in pocv parameters in gate_delay/drvr_slew.
-void
-PrimaDelayCalc::delaySlewPocv(ArcDcalcArg &dcalc_arg,
-                              size_t drvr_idx,
-                              ArcDelay &gate_delay,
-                              Slew &drvr_slew)
+// Return the measured delay and slew with POCV parameters when available.
+std::pair<ArcDelay, Slew>
+PrimaDelayCalc::delaySlewPocv(const ArcDcalcArg &dcalc_arg,
+                             size_t drvr_idx,
+                             ArcDelay gate_delay,
+                             Slew drvr_slew)
 {
   if (variables_->pocvEnabled()) {
     GateTableModel *table_model = dcalc_arg.arc()->gateTableModel(scene_, min_max_);
@@ -1489,6 +1488,7 @@ PrimaDelayCalc::delaySlewPocv(ArcDcalcArg &dcalc_arg,
                                  gate_delay, drvr_slew);
     }
   }
+  return {gate_delay, drvr_slew};
 }
 
 ////////////////////////////////////////////////////////////////
