@@ -25,14 +25,17 @@
 #include "ParseBus.hh"
 
 #include <charconv>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
-#include <utility>
 
 #include "StringUtil.hh"
 
 namespace sta {
+
+static std::optional<int>
+parseSubscript(std::string_view str);
 
 bool
 isBusName(std::string_view name,
@@ -51,22 +54,6 @@ isBusName(std::string_view name,
   }
   else
     return false;
-}
-
-// Parse an integer bus subscript, ignoring surrounding spaces.
-// Returns the integer and true if it is valid.
-static std::pair<int, bool>
-parseSubscript(std::string_view str)
-{
-  std::string subscript(str);
-  trim(subscript);
-  const char *end = subscript.data() + subscript.size();
-  int value;
-  auto [ptr, ec] = std::from_chars(subscript.data(), end, value);
-  if (ec == std::errc() && ptr == end)
-    return {value, true};
-  else
-    return {0, false};
 }
 
 void
@@ -107,12 +94,11 @@ parseBusName(std::string_view name,
       size_t left = name.rfind(brkt_left_ch);
       if (left != std::string_view::npos) {
         // Simple bus subscript.
-        const auto [subscript, valid] =
-          parseSubscript(name.substr(left + 1, len - left - 2));
-        if (valid) {
+        const auto subscript = parseSubscript(name.substr(left + 1, len - left - 2));
+        if (subscript) {
           is_bus = true;
           bus_name.append(name.substr(0, left));
-          index = subscript;
+          index = *subscript;
         }
       }
     }
@@ -167,15 +153,13 @@ parseBusName(std::string_view name,
         // Check for bus range.
         size_t range = name.find(':', left);
         if (range != std::string_view::npos) {
-          const auto [parsed_from, from_valid] =
-            parseSubscript(name.substr(left + 1, range - left - 1));
-          const auto [parsed_to, to_valid] =
-            parseSubscript(name.substr(range + 1, len - range - 2));
-          if (from_valid && to_valid) {
+          const auto start = parseSubscript(name.substr(left + 1, range - left - 1));
+          const auto end = parseSubscript(name.substr(range + 1, len - range - 2));
+          if (start && end) {
             is_bus = true;
             is_range = true;
-            from = parsed_from;
-            to = parsed_to;
+            from = *start;
+            to = *end;
           }
         }
         else if (name[left + 1] == '*') {
@@ -183,11 +167,10 @@ parseBusName(std::string_view name,
           is_bus = true;
         }
         else {
-          const auto [subscript, valid] =
-            parseSubscript(name.substr(left + 1, len - left - 2));
-          if (valid) {
+          const auto subscript = parseSubscript(name.substr(left + 1, len - left - 2));
+          if (subscript) {
             is_bus = true;
-            from = to = subscript;
+            from = to = *subscript;
           }
         }
         if (is_bus)
@@ -195,6 +178,21 @@ parseBusName(std::string_view name,
       }
     }
   }
+}
+
+// Parse an integer bus subscript, ignoring surrounding spaces.
+static std::optional<int>
+parseSubscript(std::string_view str)
+{
+  std::string subscript(str);
+  trim(subscript);
+  const char *end = subscript.data() + subscript.size();
+  int value;
+  auto [ptr, ec] = std::from_chars(subscript.data(), end, value);
+  if (ec == std::errc() && ptr == end)
+    return value;
+  else
+    return std::nullopt;
 }
 
 std::string
