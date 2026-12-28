@@ -37,6 +37,8 @@ namespace sta {
 
 class GateTableModel;
 
+using DmpEqnResult = std::pair<Eigen::Vector3d, Eigen::Matrix3d>;
+
 // Base class for Dartu/Menezes/Pileggi algorithm.
 // Derived classes handle different cases of zero values in the Pi model.
 class DmpAlg : public StaState
@@ -62,10 +64,10 @@ public:
                                                   double elmore);
   double ceff() { return ceff_; }
 
-  virtual void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) = 0;
+  // Returns {fvec, fjac}: residuals and Jacobian evaluated at x.
+  // x is an in/out parameter; a model may adjust it before evaluation.
+  virtual DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) = 0;
   // Output response to vs(t) ramp driving pi model load (vo, dvo_dt).
   std::pair<double, double> Vo(double t);
   // Load response to driver waveform (vl, dvl/dt).
@@ -195,10 +197,9 @@ public:
   std::pair<double, double> gateDelaySlew() override;
   std::pair<double, double> loadDelaySlew(const Pin *,
                                            double elmore) override;
-  void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) override;
+  // Returns {fvec, fjac}, both zero, and leaves x unchanged.
+  DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) override;
 
 protected:
   double voCrossingUpperBound() override;
@@ -223,10 +224,9 @@ public:
             double rpi,
             double c1) override;
   std::pair<double, double> gateDelaySlew() override;
-  void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) override;
+  // Returns {fvec, fjac}: residuals and Jacobian. Leaves x unchanged.
+  DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) override;
 
 protected:
   double voCrossingUpperBound() override;
@@ -262,10 +262,9 @@ class DmpOnePole : public DmpAlg
 {
 public:
   DmpOnePole(StaState *sta);
-  void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) override;
+  // Returns {fvec, fjac}: residuals and Jacobian after adjusting dt in x if needed.
+  DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) override;
 
 protected:
   double voCrossingUpperBound() override;
