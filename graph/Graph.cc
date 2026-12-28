@@ -24,6 +24,8 @@
 
 #include "Graph.hh"
 
+#include <utility>
+
 #include "ContainerHelpers.hh"
 #include "Debug.hh"
 #include "FuncExpr.hh"
@@ -213,10 +215,8 @@ Graph::makePortInstanceEdges(const Instance *inst,
       Pin *from_pin = network_->findPin(inst, from_port);
       Pin *to_pin = network_->findPin(inst, to_port);
       if (from_pin && to_pin) {
-        Vertex *from_vertex, *from_bidirect_drvr_vertex;
-        Vertex *to_vertex, *to_bidirect_drvr_vertex;
-        pinVertices(from_pin, from_vertex, from_bidirect_drvr_vertex);
-        pinVertices(to_pin, to_vertex, to_bidirect_drvr_vertex);
+        const auto [from_vertex, from_bidirect_drvr_vertex] = vertices(from_pin);
+        const auto [to_vertex, to_bidirect_drvr_vertex] = vertices(to_pin);
         // From pin and/or to pin can be bidirect.
         //  For combinational arcs edge is to driver.
         //  For timing checks edge is to load.
@@ -262,8 +262,7 @@ Graph::makeWireEdges()
       makeWireEdgesFromPin(pin, visited_drvrs);
     if (network_->isTopLevelPort(pin)
         && network_->direction(pin)->isBidirect()) {
-      Vertex *bidir_load, *bidir_drvr;
-      pinVertices(pin, bidir_load, bidir_drvr);
+      const auto [bidir_load, bidir_drvr] = vertices(pin);
       Edge *edge = makeEdge(bidir_load, bidir_drvr,
                             TimingArcSet::wireTimingArcSet());
       edge->setIsBidirectPortPath(true);
@@ -428,8 +427,7 @@ Graph::makeWireEdge(const Pin *from_pin,
                     const Pin *to_pin)
 {
   TimingArcSet *arc_set = TimingArcSet::wireTimingArcSet();
-  Vertex *from_vertex, *from_bidirect_drvr_vertex;
-  pinVertices(from_pin, from_vertex, from_bidirect_drvr_vertex);
+  const auto [from_vertex, from_bidirect_drvr_vertex] = vertices(from_pin);
   Vertex *to_vertex = pinLoadVertex(to_pin);
   if (from_vertex && to_vertex) {
     // From and/or to can be bidirect, but edge is always from driver to load.
@@ -495,17 +493,24 @@ Graph::makeVertex(Pin *pin,
   return vertex;
 }
 
+std::pair<Vertex*, Vertex*>
+Graph::vertices(const Pin *pin) const
+{
+  Vertex *pin_vertex = vertex(network_->vertexId(pin));
+  Vertex *bidir_drvr_vertex = nullptr;
+  if (network_->direction(pin)->isBidirect())
+    bidir_drvr_vertex = findKey(pin_bidirect_drvr_vertex_map_, pin);
+  return {pin_vertex, bidir_drvr_vertex};
+}
+
 void
 Graph::pinVertices(const Pin *pin,
-                   // Return values.
                    Vertex *&vertex,
-                   Vertex *&bidirect_drvr_vertex)  const
+                   Vertex *&bidirect_drvr_vertex) const
 {
-  vertex = Graph::vertex(network_->vertexId(pin));
-  if (network_->direction(pin)->isBidirect())
-    bidirect_drvr_vertex = findKey(pin_bidirect_drvr_vertex_map_, pin);
-  else
-    bidirect_drvr_vertex = nullptr;
+  const auto [pin_vertex, bidir_drvr_vertex] = vertices(pin);
+  vertex = pin_vertex;
+  bidirect_drvr_vertex = bidir_drvr_vertex;
 }
 
 void

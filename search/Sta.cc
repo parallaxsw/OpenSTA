@@ -5365,8 +5365,7 @@ Sta::connectPinAfter(const Pin *pin)
       }
     }
     else {
-      Vertex *vertex, *bidir_drvr_vertex;
-      graph_->pinVertices(pin, vertex, bidir_drvr_vertex);
+      const auto [vertex, bidir_drvr_vertex] = graph_->vertices(pin);
       if (vertex) {
         search_->arrivalInvalid(vertex);
         search_->requiredInvalid(vertex);

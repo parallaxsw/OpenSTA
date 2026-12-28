@@ -29,6 +29,7 @@
 #include <mutex>
 #include <optional>
 #include <vector>
+#include <utility>
 
 #include "Delay.hh"
 #include "GraphClass.hh"
@@ -75,11 +76,15 @@ public:
   void makePinVertices(Pin *pin,
                        Vertex *&vertex,
                        Vertex *&bidir_drvr_vertex);
-  // Both vertices for bidirects.
-  void pinVertices(const Pin *pin,
-                   // Return values.
-                   Vertex *&vertex,
-                   Vertex *&bidirect_drvr_vertex) const;
+  // Returns {pin_vertex, bidir_drvr_vertex}, with nullptr for absent vertices.
+  // For bidirectional pins, pin_vertex is the load vertex.
+  std::pair<Vertex*, Vertex*>
+  vertices(const Pin *pin) const;
+  // Compatibility wrapper for callers using output parameters.
+  void
+  pinVertices(const Pin *pin,
+              Vertex *&vertex,
+              Vertex *&bidirect_drvr_vertex) const;
   // Apply func to pin vertices.
   void verticesApply(const Pin *pin,
                      const std::function<void(Vertex*)> &func) const;
