@@ -358,8 +358,7 @@ CcsCeffDelayCalc::loadDelaySlew(const Pin *load_pin,
   else
     std::tie(wire_delay, load_slew) = loadDelaySlew(load_pin, drvr_slew, elmore);
 
-  thresholdAdjust(load_pin, drvr_library, drvr_rf_, wire_delay, load_slew);
-  return {wire_delay, load_slew};
+  return thresholdAdjust(load_pin, drvr_library, drvr_rf_, wire_delay, load_slew);
 }
 
 // Returns {wire_delay, load_slew}.

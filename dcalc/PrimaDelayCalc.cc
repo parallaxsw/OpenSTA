@@ -31,6 +31,7 @@
 #include <limits>
 #include <memory>
 #include <string_view>
+#include <tuple>
 
 #include "Debug.hh"
 #include "DmpDelayCalc.hh"
@@ -171,8 +172,9 @@ PrimaDelayCalc::inputPortDelay(const Pin *drvr_pin,
       parasitics->findElmore(pi_elmore, load_pin, elmore, elmore_exists);
     if (elmore_exists)
       // Input port with no external driver.
-      dspfWireDelaySlew(load_pin, rf, in_slew, elmore, wire_delay, load_slew);
-    thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+      std::tie(wire_delay, load_slew) = dspfWireDelaySlew(load_pin, rf, in_slew, elmore);
+    std::tie(wire_delay, load_slew)
+      = thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
     dcalc_result.setWireDelay(load_idx, wire_delay);
     dcalc_result.setLoadSlew(load_idx, load_slew);
   }
@@ -1457,7 +1459,8 @@ PrimaDelayCalc::dcalcResults()
                    delayAsString(wire_delay, this),
                    delayAsString(load_slew, this));
 
-        thresholdAdjust(load_pin, drvr_library, drvr_rf, wire_delay, load_slew);
+        std::tie(wire_delay, load_slew)
+          = thresholdAdjust(load_pin, drvr_library, drvr_rf, wire_delay, load_slew);
         dcalc_result.setWireDelay(load_idx, wire_delay);
         dcalc_result.setLoadSlew(load_idx, load_slew);
       }
