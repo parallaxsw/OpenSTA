@@ -557,9 +557,7 @@ SdfWriter::writeTimingChecks(const Instance *inst,
           writeCheck(edge, sdf_check);
         }
       }
-      float min_period;
-      bool exists;
-      graph_delay_calc_->minPeriod(pin, scene_, min_period, exists);
+      auto [min_period, exists] = graph_delay_calc_->minPeriod(pin, scene_);
       if (exists) {
         ensureTimingCheckheaders(check_header, inst, inst_header);
         writePeriodCheck(pin, min_period);

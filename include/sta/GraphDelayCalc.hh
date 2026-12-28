@@ -27,6 +27,7 @@
 #include <array>
 #include <map>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 #include "ArcDelayCalc.hh"
@@ -123,15 +124,13 @@ public:
                            const Scene *scene,
                            const MinMax *min_max,
                            ArcDelayCalc *arc_delay_calc);
-  // Precedence:
+  // Returns {min_period, exists} in this order of precedence:
   //  SDF annotation
   //  Liberty port timing group timing_type minimum_period.
   //  Liberty port min_period attribute.
-  void minPeriod(const Pin *pin,
-                 const Scene *scene,
-                 // Return values.
-                 float &min_period,
-                 bool &exists);
+  std::pair<float, bool>
+  minPeriod(const Pin *pin,
+            const Scene *scene);
 
   Slew edgeFromSlew(const Vertex *from_vertex,
                     const RiseFall *from_rf,
@@ -229,11 +228,10 @@ protected:
                                const Scene *scene,
                                const MinMax *min_max,
                                ArcDelayCalc *arc_delay_calc);
-  void findParallelEdge(Vertex *vertex,
-                        const TimingArc *drvr_arc,
-                        // Return values.
-                        Edge *&edge,
-                        const TimingArc *&arc);
+  // Returns {edge, arc} matching drvr_arc, or {nullptr, nullptr} if none matches.
+  std::pair<Edge *, const TimingArc *>
+  findParallelEdge(Vertex *vertex,
+                   const TimingArc *drvr_arc);
   void initWireDelays(Vertex *drvr_vertex);
   void initRootSlews(Vertex *vertex);
   void zeroDrvrSlew(Vertex *drvr_vertex,

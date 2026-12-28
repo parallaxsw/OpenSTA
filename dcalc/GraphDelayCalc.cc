@@ -28,6 +28,7 @@
 #include <cmath>
 #include <set>
 #include <string_view>
+#include <utility>
 
 #include "ArcDelayCalc.hh"
 #include "Bfs.hh"
@@ -1169,14 +1170,9 @@ GraphDelayCalc::makeDcalcArgs(Vertex *drvr_vertex,
 {
   ArcDcalcArgSeq dcalc_args;
   for (Vertex *drvr_vertex1 : multi_drvr->drvrs()) {
-    Edge *edge1 = nullptr;
-    const TimingArc *arc1 = nullptr;
-    if (drvr_vertex1 == drvr_vertex) {
-      edge1 = edge;
-      arc1 = arc;
-    }
-    else
-      findParallelEdge(drvr_vertex1, arc, edge1, arc1);
+    auto [edge1, arc1] = drvr_vertex1 == drvr_vertex
+      ? std::pair{edge, arc}
+      : findParallelEdge(drvr_vertex1, arc);
     // Shockingly one fpga vendor connects outputs with no timing arcs together.
     if (edge1) {
       Vertex *from_vertex = edge1->from(graph_);
@@ -1197,44 +1193,34 @@ GraphDelayCalc::makeDcalcArgs(Vertex *drvr_vertex,
   return dcalc_args;
 }
 
-// Find an edge/arc for parallel driver vertex to go along with the
-// primary driver drvr_edge/drvr_arc.
-void
+std::pair<Edge *, const TimingArc *>
 GraphDelayCalc::findParallelEdge(Vertex *vertex,
-                                 const TimingArc *drvr_arc,
-                                 // Return values.
-                                 Edge *&edge,
-                                 const TimingArc *&arc)
+                                 const TimingArc *drvr_arc)
 {
   LibertyCell *drvr_cell = drvr_arc->from()->libertyCell();
   LibertyCell *vertex_cell = network_->libertyCell(network_->instance(vertex->pin()));
+  VertexInEdgeIterator edge_iter(vertex, graph_);
   if (vertex_cell == drvr_cell) {
     // Homogeneous drivers.
-    arc = drvr_arc;
-    VertexInEdgeIterator edge_iter(vertex, graph_);
     while (edge_iter.hasNext()) {
-      edge = edge_iter.next();
-      if (edge->timingArcSet() == arc->set()
+      Edge *edge = edge_iter.next();
+      if (edge->timingArcSet() == drvr_arc->set()
           && !edge->isBidirectInstPath())
-        return;
+        return {edge, drvr_arc};
     }
   }
   else {
-    VertexInEdgeIterator edge_iter(vertex, graph_);
     while (edge_iter.hasNext()) {
-      edge = edge_iter.next();
+      Edge *edge = edge_iter.next();
       for (TimingArc *arc1 : edge->timingArcSet()->arcs()) {
         if (arc1->fromEdge() == drvr_arc->fromEdge()
             && arc1->toEdge() == drvr_arc->toEdge()
-            && !edge->isBidirectInstPath()) {
-          arc = arc1;
-          return;
-        }
+            && !edge->isBidirectInstPath())
+          return {edge, arc1};
       }
     }
   }
-  edge = nullptr;
-  arc = nullptr;
+  return {nullptr, nullptr};
 }
 
 static TimingArc *
@@ -1901,14 +1887,10 @@ GraphDelayCalc::reportDelayCalc(const Edge *edge,
 
 ////////////////////////////////////////////////////////////////
 
-void
+std::pair<float, bool>
 GraphDelayCalc::minPeriod(const Pin *pin,
-                         const Scene *scene,
-                         // Return values.
-                         float &min_period,
-                         bool &exists)
+                          const Scene *scene)
 {
-  exists = false;
   const MinMax *min_max = MinMax::max();
   const DcalcAPIndex dcalc_ap_index = scene->dcalcAnalysisPtIndex(min_max);
   const Mode *mode = scene->mode();
@@ -1928,8 +1910,7 @@ GraphDelayCalc::minPeriod(const Pin *pin,
           float period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
           if (!exists
               || period > min_period) {
-            min_period = period;
-            exists = true;
+            return {period, true};
           }
         }
       }
@@ -1949,20 +1930,17 @@ GraphDelayCalc::minPeriod(const Pin *pin,
         bool exists1 = false;
         port->minPeriod(op_cond, pvt, min_period1, exists1);
         if (exists1) {
-          if (annotation) {
-            min_period = *annotation;
-            exists = true;
-            break;
-          }
+          if (annotation)
+            return {*annotation, true};
           if (!exists
               || min_period1 < min_period) {
-            min_period = min_period1;
-            exists = true;
+            return {min_period1, true};
           }
         }
       }
     }
   }
+  return {0.0, false};
 }
 
 ////////////////////////////////////////////////////////////////
