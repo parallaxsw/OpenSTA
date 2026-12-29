@@ -237,6 +237,8 @@ record_public_tests {
   report_checks_sorted
   report_checks_src_attr
   report_checks_summary_fields
+  report_checks_through1
+  report_checks_through2
   report_json1
   report_json2
   report_json_arc_type

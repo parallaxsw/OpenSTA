@@ -27,8 +27,9 @@
 #include <cstddef>
 #include <map>
 #include <set>
-#include <utility>
+#include <tuple>
 
+#include "ContainerHelpers.hh"
 #include "Debug.hh"
 #include "Delay.hh"
 #include "Error.hh"
@@ -40,6 +41,7 @@
 #include "Path.hh"
 #include "PathEnd.hh"
 #include "Sdc.hh"
+#include "SdcClass.hh"
 #include "Search.hh"
 #include "SearchClass.hh"
 #include "Tag.hh"
@@ -235,8 +237,23 @@ PathEnum::reportDiversionPath(Diversion *div)
 
 ////////////////////////////////////////////////////////////////
 
-using VisitedFanins = std::set<std::pair<const Vertex *, const TimingArc *>>;
-using VertexEdge = std::pair<const Vertex *, const RiseFall *>;
+// Different tags can carry equivalent exception states.
+struct FaninStates
+{
+  const ExceptionStateSet *states_;
+
+  bool operator<(const FaninStates &other) const;
+};
+
+bool
+FaninStates::operator<(const FaninStates &other) const
+{
+  return states_ != other.states_
+    && sta::compare(states_, other.states_, ExceptionStateLess()) < 0;
+}
+
+using Fanin = std::tuple<const Vertex *, const TimingArc *, FaninStates>;
+using VertexEdge = std::tuple<const Vertex *, const RiseFall *, FaninStates>;
 
 class EnumPred : public EvalPred
 {
@@ -305,7 +322,8 @@ private:
                            // Return values.
                            PathEnd *&div_end,
                            Path *&after_div_copy);
-  void insertUniqueEdgeDiv(Diversion *div);
+  void insertUniqueEdgeDiv(Diversion *div,
+                           const VertexEdge &vertex_edge);
   void reportDiversion(const Edge *edge,
                        const TimingArc *div_arc,
                        Path *after_div);
@@ -325,7 +343,7 @@ private:
   TimingArc *prev_arc_;
   Vertex *prev_vertex_;
   bool crpr_active_;
-  VisitedFanins visited_fanins_;
+  std::set<Fanin> visited_fanins_;
   std::map<VertexEdge, Diversion *> unique_edge_divs_;
 };
 
@@ -438,7 +456,7 @@ bool
 PathEnumFaninVisitor::visitFromToPath(const Pin *,
                                       Vertex *from_vertex,
                                       const RiseFall *from_rf,
-                                      Tag *,
+                                      Tag *from_tag,
                                       Path *from_path,
                                       const Arrival &,
                                       Edge *edge,
@@ -458,14 +476,28 @@ PathEnumFaninVisitor::visitFromToPath(const Pin *,
                        from_vertex, arc, edge, false, from_path->minMax(this),
                        from_path->dcalcAnalysisPtIndex(this), from_path->sdc(this)),
                    this));
-  // These paths fanin to before_div_ so we know to_vertex matches.
-  if ((!unique_pins_ || from_vertex != prev_vertex_)
-      && (!unique_edges_ || from_vertex != prev_vertex_
-          || from_rf != prev_arc_->fromEdge()->asRiseFall())
-      && arc != prev_arc_
+  // Paths with different exception states can have matching tags after
+  // crossing the same -through pin. Keep their incoming states distinct.
+  const Tag *prev_tag = before_div_->prevPath()->tag(this);
+  const ExceptionStateSet *prev_states = prev_tag->states();
+  const ExceptionStateSet *from_states = from_tag->states();
+  const bool different_states = from_states != prev_states
+    && !unique_pins_
+    && !from_tag->isClock()
+    && !prev_tag->isClock()
+    && (edge->role()->isWire() || edge->role() == TimingRole::combinational())
+    && sta::compare(from_states, prev_states, ExceptionStateLess()) != 0;
+  const FaninStates states{different_states ? from_states : prev_states};
+  const Fanin fanin{from_vertex, arc, states};
+  const bool same_arc = arc == prev_arc_ && !different_states;
+  const bool same_pins = unique_pins_ && from_vertex == prev_vertex_;
+  const bool same_edge = unique_edges_
+    && from_vertex == prev_vertex_
+    && from_rf == prev_arc_->fromEdge()->asRiseFall()
+    && !different_states;
+  if (!same_pins && !same_edge && !same_arc
       && Tag::matchNoCrpr(to_tag, before_div_tag_)
-      // Ignore paths that only differ by crpr from same vertex/edge.
-      && (!crpr_active_ || !visited_fanins_.contains({from_vertex, arc}))) {
+      && (!crpr_active_ || !visited_fanins_.contains(fanin))) {
     debugPrint(debug_, "path_enum", 3, "visit fanin {} -> {} {} {}",
                from_path->to_string(this),
                to_vertex->to_string(this), to_rf->shortName(),
@@ -481,25 +513,19 @@ PathEnumFaninVisitor::visitFromToPath(const Pin *,
     reportDiversion(edge, arc, from_path);
     Diversion *div = new Diversion(div_end, after_div_copy);
     if (unique_edges_)
-      insertUniqueEdgeDiv(div);
+      insertUniqueEdgeDiv(div, {from_vertex, from_rf, states});
     else
       path_enum_->insert(div);
     if (crpr_active_)
-      visited_fanins_.emplace(from_vertex, arc);
+      visited_fanins_.insert(fanin);
   }
   else {
     if (debug_->check("path_enum", 3)) {
-      bool unique_pins = !(!unique_pins_ || from_vertex != prev_vertex_);
-      bool unique_edges =
-          !(!unique_edges_ || from_rf != prev_arc_->fromEdge()->asRiseFall());
-      bool same_arc = !(arc != prev_arc_);
       bool tag_march = !Tag::matchNoCrpr(to_tag, before_div_tag_);
-      bool crpr =
-          !(!crpr_active_
-            || !visited_fanins_.contains({from_vertex, arc}));
+      bool crpr = crpr_active_ && visited_fanins_.contains(fanin);
       debugPrint(debug_, "path_enum", 3, "      pruned {}{}{}{}{} {} {}",
-                 unique_pins ? "unique_pins " : "",
-                 unique_edges ? "unique_edges " : "", same_arc ? "same_arc " : "",
+                 same_pins ? "unique_pins " : "",
+                 same_edge ? "unique_edges " : "", same_arc ? "same_arc " : "",
                  tag_march ? "tag_march " : "", crpr ? "crpr " : "",
                  edge->to_string(this), arc->to_string());
     }
@@ -508,15 +534,13 @@ PathEnumFaninVisitor::visitFromToPath(const Pin *,
 }
 
 void
-PathEnumFaninVisitor::insertUniqueEdgeDiv(Diversion *div)
+PathEnumFaninVisitor::insertUniqueEdgeDiv(Diversion *div,
+                                          const VertexEdge &vertex_edge)
 {
   Slack div_slack = div->pathEnd()->slack(this);
-  const Path *div_path = div->divPath();
-  const Vertex *div_vertex = div_path->vertex(this);
-  const RiseFall *div_rf = div_path->transition(this);
-  auto itr = unique_edge_divs_.find({div_vertex, div_rf});
+  auto itr = unique_edge_divs_.find(vertex_edge);
   if (itr == unique_edge_divs_.end())
-    unique_edge_divs_[{div_vertex, div_rf}] = div;
+    unique_edge_divs_.emplace(vertex_edge, div);
   else if (delayGreater(div_slack, itr->second->pathEnd()->slack(this), this)) {
     deleteDiversionPathEnd(itr->second);
     itr->second = div;
