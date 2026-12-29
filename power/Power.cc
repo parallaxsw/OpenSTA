@@ -679,6 +679,12 @@ PropActivityVisitor::visit(Vertex *vertex)
     PwrActivity activity = power_->userActivity(pin);
     changed = setActivityCheck(pin, activity);
   }
+  else if (mode_->sdc()->isLeafPinNonGeneratedClock(pin)) {
+    // Start propagation here with the declared waveform instead of the
+    // activity of the driving logic.
+    PwrActivity activity = power_->findActivity(pin);
+    changed = setActivityCheck(pin, activity);
+  }
   else {
     if (network_->isLoad(pin)) {
       VertexInEdgeIterator edge_iter(vertex, graph_);
@@ -687,9 +693,10 @@ PropActivityVisitor::visit(Vertex *vertex)
         if (edge->isWire()) {
           Vertex *from_vertex = edge->from(graph_);
           const Pin *from_pin = from_vertex->pin();
-          PwrActivity &from_activity = power_->activity(from_pin);
-          PwrActivity to_activity(from_activity.density(), from_activity.duty(),
-                                  PwrActivityOrigin::propagated);
+          const PwrActivity &from_activity = power_->activity(from_pin);
+          PwrActivityOrigin origin = from_activity.origin() == PwrActivityOrigin::clock
+            ? PwrActivityOrigin::clock : PwrActivityOrigin::propagated;
+          PwrActivity to_activity(from_activity.density(), from_activity.duty(), origin);
           changed = setActivityCheck(pin, to_activity);
         }
       }
