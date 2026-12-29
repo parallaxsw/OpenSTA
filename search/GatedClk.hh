@@ -24,7 +24,9 @@
 
 #pragma once
 
+#include <optional>
 #include <set>
+#include <utility>
 
 #include "GraphClass.hh"
 #include "LibertyClass.hh"
@@ -44,25 +46,20 @@ class GatedClk : public StaState
 public:
   GatedClk(const StaState *sta);
 
-  bool isGatedClkEnable(Vertex *vertexm,
-                        const Mode *mode) const;
-  void isGatedClkEnable(Vertex *enable_vertex,
-                        const Mode *mode,
-                        // Return values.
-                        bool &is_gated_clk_enable,
-                        const Pin *&clk_pin,
-                        LogicValue &logic_active_value) const;
+  // Return {clock pin, active logic value} for a clock gate enable.
+  std::optional<std::pair<const Pin*, LogicValue>>
+  isGatedClkEnable(Vertex *enable_vertex,
+                   const Mode *mode) const;
   PinSet gatedClkEnables(Vertex *clk_vertex,
                          const Mode *mode);
   const RiseFall *gatedClkActiveTrans(LogicValue active_value,
                                       const MinMax *min_max) const;
 
 protected:
-  void isClkGatingFunc(FuncExpr *func,
-                       LibertyPort *enable_port,
-                       LibertyPort *clk_port,
-                       bool &is_clk_gate,
-                       LogicValue &logic_value) const;
+  std::optional<LogicValue>
+  isClkGatingFunc(FuncExpr *func,
+                  LibertyPort *enable_port,
+                  LibertyPort *clk_port) const;
   void functionClkOperands(FuncExpr *root_expr,
                            FuncExpr *curr_expr,
                            FuncExprSet &funcs) const;

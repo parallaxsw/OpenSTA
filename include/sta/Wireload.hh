@@ -68,11 +68,10 @@ public:
   void setSlope(float slope);
   void addFanoutLength(float fanout,
                        float length);
-  // Find wireload resistance/capacitance for fanout.
-  virtual void findWireload(float fanout,
-                            const OperatingConditions *op_cond,
-                            float &cap,
-                            float &res) const;
+  // Return {capacitance, resistance} for fanout.
+  virtual std::pair<float, float>
+  findWireload(float fanout,
+               const OperatingConditions *op_cond) const;
 
 protected:
   std::string name_;

@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -3495,9 +3496,15 @@ Sdc::portExtCap(const Port *port,
 {
   const PortExtCap *port_cap = portExtCap(port);
   if (port_cap) {
-    port_cap->pinCap(rf, min_max, pin_cap, has_pin_cap);
-    port_cap->wireCap(rf, min_max, wire_cap, has_wire_cap);
-    port_cap->fanout(min_max, fanout, has_fanout);
+    auto pin_cap_value = port_cap->pinCap(rf, min_max);
+    auto wire_cap_value = port_cap->wireCap(rf, min_max);
+    auto fanout_value = port_cap->fanout(min_max);
+    pin_cap = pin_cap_value.value_or(0.0F);
+    has_pin_cap = pin_cap_value.has_value();
+    wire_cap = wire_cap_value.value_or(0.0F);
+    has_wire_cap = wire_cap_value.has_value();
+    fanout = fanout_value.value_or(0);
+    has_fanout = fanout_value.has_value();
   }
   else {
     pin_cap = 0.0F;
@@ -3799,12 +3806,9 @@ Sdc::portExtFanout(const Port *port,
                    bool &exists) const
 {
   const PortExtCap *port_cap = portExtCap(port);
-  if (port_cap)
-    port_cap->fanout(min_max, fanout, exists);
-  else {
-    fanout = 0.0;
-    exists = false;
-  }
+  auto value = port_cap ? port_cap->fanout(min_max) : std::nullopt;
+  fanout = value.value_or(0);
+  exists = value.has_value();
 }
 
 int
@@ -6779,13 +6783,10 @@ Sdc::moveDataChecks(const Pin *from,
     for (const RiseFall *from_rf : RiseFall::range()) {
       for (const RiseFall *to_rf : RiseFall::range()) {
         for (const SetupHold *setup_hold : SetupHold::range()) {
-          float margin;
-          bool exists;
-          check->margin(from_rf, to_rf, setup_hold, margin, exists);
-          if (exists)
+          if (auto margin = check->margin(from_rf, to_rf, setup_hold))
             setDataCheck(check_from, from_rf->asRiseFallBoth(),
                          check_to, to_rf->asRiseFallBoth(),
-                         check->clk(), setup_hold->asMinMaxAll(), margin);
+                         check->clk(), setup_hold->asMinMaxAll(), *margin);
         }
       }
     }

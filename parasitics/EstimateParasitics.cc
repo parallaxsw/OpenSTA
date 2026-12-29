@@ -59,8 +59,7 @@ EstimateParasitics::estimatePiElmore(const Pin *drvr_pin,
 {
   const Sdc *sdc = scene->sdc();
   const OperatingConditions *op_cond = sdc->operatingConditions(min_max);
-  float wireload_cap, wireload_res;
-  wireload->findWireload(fanout, op_cond, wireload_cap, wireload_res);
+  auto [wireload_cap, wireload_res] = wireload->findWireload(fanout, op_cond);
 
   WireloadTree tree = WireloadTree::unknown;
   if (op_cond)

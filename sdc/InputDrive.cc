@@ -62,13 +62,16 @@ InputDrive::setDriveResistance(const RiseFallBoth *rf,
   drive_resistances_.setValue(rf, min_max, res);
 }
 
-void
+std::optional<float>
 InputDrive::driveResistance(const RiseFall *rf,
-                            const MinMax *min_max,
-                            float &res,
-                            bool &exists) const
+                            const MinMax *min_max) const
 {
+  float res;
+  bool exists;
   drive_resistances_.value(rf, min_max, res, exists);
+  if (exists)
+    return res;
+  return std::nullopt;
 }
 
 bool
@@ -81,11 +84,8 @@ InputDrive::hasDriveResistance(const RiseFall *rf,
 bool
 InputDrive::driveResistanceMinMaxEqual(const RiseFall *rf) const
 {
-  float min_res, max_res;
-  bool min_exists, max_exists;
-  drive_resistances_.value(rf, MinMax::min(), min_res, min_exists);
-  drive_resistances_.value(rf, MinMax::max(), max_res, max_exists);
-  return min_exists && max_exists && min_res == max_res;
+  auto min_res = driveResistance(rf, MinMax::min());
+  return min_res && min_res == driveResistance(rf, MinMax::max());
 }
 
 void
@@ -113,31 +113,6 @@ InputDrive::setDriveCell(const LibertyLibrary *library,
         drive_cells_[rf_index][mm_index] = drive;
       }
     }
-  }
-}
-
-void
-InputDrive::driveCell(const RiseFall *rf,
-                      const MinMax *min_max,
-                      // Return values.
-                      const LibertyCell *&cell,
-                      const LibertyPort *&from_port,
-                      const DriveCellSlews *&from_slews,
-                      const LibertyPort *&to_port) const
-{
-  InputDriveCell *drive = drive_cells_[rf->index()][min_max->index()];
-  if (drive) {
-    cell = drive->cell();
-    from_port = drive->fromPort();
-    from_slews = &drive->fromSlews();
-    to_port = drive->toPort();
-  }
-  else {
-    cell = nullptr;
-    from_port = nullptr;
-    static constexpr DriveCellSlews slews_zero{0.0, 0.0};
-    from_slews = &slews_zero;
-    to_port = nullptr;
   }
 }
 
@@ -182,13 +157,16 @@ InputDrive::driveCellsEqual() const
     && drive1->equal(drive4);
 }
 
-void
+std::optional<float>
 InputDrive::slew(const RiseFall *rf,
-                 const MinMax *min_max,
-                 float &slew,
-                 bool &exists) const
+                 const MinMax *min_max) const
 {
+  float slew;
+  bool exists;
   slews_.value(rf, min_max, slew, exists);
+  if (exists)
+    return slew;
+  return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////

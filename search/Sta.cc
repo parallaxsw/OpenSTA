@@ -1886,13 +1886,9 @@ Sta::disabledConstantPins(Edge *edge,
   }
   else {
     const Instance *inst = network_->instance(to_pin);
-    bool is_disabled;
-    FuncExpr *disable_cond;
-    sim->isDisabledCond(edge, inst, is_disabled, disable_cond);
-    if (is_disabled)
+    if (FuncExpr *disable_cond = sim->isDisabledCond(edge, inst))
       exprConstantPins(disable_cond, inst, mode, pins);
-    sim->isDisabledMode(edge, inst, is_disabled, disable_cond);
-    if (is_disabled)
+    if (FuncExpr *disable_cond = sim->isDisabledMode(edge, inst))
       exprConstantPins(disable_cond, inst, mode, pins);
     if (hasDisabledArcs(edge, mode)) {
       LibertyPort *to_port = network_->libertyPort(to_pin);

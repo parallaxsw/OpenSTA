@@ -442,17 +442,16 @@ GraphDelayCalc::seedDrvrSlew(Vertex *drvr_vertex,
           drive = sdc->findInputDrive(port);
         }
         if (drive) {
-          const LibertyCell *drvr_cell;
-          const LibertyPort *from_port, *to_port;
-          const DriveCellSlews *from_slews;
-          drive->driveCell(rf, min_max, drvr_cell, from_port,
-                           from_slews, to_port);
-          if (drvr_cell) {
+          const InputDriveCell *drive_cell = drive->driveCell(rf, min_max);
+          if (drive_cell && drive_cell->cell()) {
+            const LibertyCell *drvr_cell = drive_cell->cell();
+            const LibertyPort *from_port = drive_cell->fromPort();
+            const LibertyPort *to_port = drive_cell->toPort();
             if (from_port == nullptr)
               from_port = driveCellDefaultFromPort(drvr_cell, to_port);
             findInputDriverDelay(drvr_cell, drvr_pin, drvr_vertex, rf,
-                                 from_port, from_slews, to_port, scene, min_max,
-                                 arc_delay_calc);
+                                 from_port, &drive_cell->fromSlews(), to_port,
+                                 scene, min_max, arc_delay_calc);
           }
           else
             seedNoDrvrCellSlew(drvr_vertex, drvr_pin, rf, drive, scene, min_max,
@@ -476,29 +475,22 @@ GraphDelayCalc::seedNoDrvrCellSlew(Vertex *drvr_vertex,
 {
   DcalcAPIndex ap_index = scene->dcalcAnalysisPtIndex(min_max);
   Slew slew = default_slew;
-  float drive_slew;
-  bool exists;
-  drive->slew(rf, min_max, drive_slew, exists);
-  if (exists)
-    slew = drive_slew;
-  else {
+  if (auto drive_slew = drive->slew(rf, min_max))
+    slew = *drive_slew;
+  else if (bidirectDrvrSlewFromLoad(drvr_pin)) {
     // Top level bidirect driver uses load slew unless
     // bidirect instance paths are disabled.
-    if (bidirectDrvrSlewFromLoad(drvr_pin)) {
-      Vertex *load_vertex = graph_->pinLoadVertex(drvr_pin);
-      slew = graph_->slew(load_vertex, rf, ap_index);
-    }
+    Vertex *load_vertex = graph_->pinLoadVertex(drvr_pin);
+    slew = graph_->slew(load_vertex, rf, ap_index);
   }
   Delay drive_delay = delay_zero;
-  float drive_res;
-  drive->driveResistance(rf, min_max, drive_res, exists);
   const Parasitic *parasitic;
   float load_cap;
   parasiticLoad(drvr_pin, rf, scene, min_max, nullptr, arc_delay_calc,
                 load_cap, parasitic);
-  if (exists) {
-    drive_delay = load_cap * drive_res;
-    slew = load_cap * drive_res;
+  if (auto drive_res = drive->driveResistance(rf, min_max)) {
+    drive_delay = load_cap * *drive_res;
+    slew = drive_delay;
   }
   annotateVertexSlew(drvr_vertex, rf, scene, min_max, slew);
   const LoadPinIndexMap load_pin_index_map = makeLoadPinIndexMap(drvr_vertex);

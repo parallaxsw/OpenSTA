@@ -463,16 +463,11 @@ PrimaDelayCalc::driverResistance(const ArcDcalcArg &dcalc_arg)
   const RiseFall *drvr_rf = drvr_arg_->drvrEdge();
   const LibertyPort *drvr_port = nullptr;
   if (network_->isTopLevelPort(drvr_pin)) {
-    InputDrive *drive = nullptr;
     Port *port = network_->port(drvr_pin);
     const Sdc *sdc = scene_->sdc();
-    drive = sdc->findInputDrive(port);
-    if (drive) {
-      const LibertyCell *drvr_cell;
-      const LibertyPort *from_port;
-      const DriveCellSlews *from_slews;
-      drive->driveCell(drvr_rf, min_max_, drvr_cell, from_port,
-                       from_slews, drvr_port);
+    if (const InputDrive *drive = sdc->findInputDrive(port)) {
+      if (const InputDriveCell *drive_cell = drive->driveCell(drvr_rf, min_max_))
+        drvr_port = drive_cell->toPort();
     }
   }
   else

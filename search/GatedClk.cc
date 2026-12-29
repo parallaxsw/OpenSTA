@@ -41,27 +41,10 @@ GatedClk::GatedClk(const StaState *sta) :
 {
 }
 
-bool
-GatedClk::isGatedClkEnable(Vertex *vertex,
+std::optional<std::pair<const Pin*, LogicValue>>
+GatedClk::isGatedClkEnable(Vertex *enable_vertex,
                            const Mode *mode) const
 {
-  bool is_gated_clk_enable;
-  const Pin *clk_pin;
-  LogicValue logic_active_value;
-  isGatedClkEnable(vertex, mode,
-                   is_gated_clk_enable, clk_pin, logic_active_value);
-  return is_gated_clk_enable;
-}
-
-void
-GatedClk::isGatedClkEnable(Vertex *enable_vertex,
-                           const Mode *mode,
-                           // Return values.
-                           bool &is_gated_clk_enable,
-                           const Pin *&clk_pin,
-                           LogicValue &logic_active_value) const
-{
-  is_gated_clk_enable = false;
   const Pin *enable_pin = enable_vertex->pin();
   const Instance *inst = network_->instance(enable_pin);
   LibertyPort *enable_port = network_->libertyPort(enable_pin);
@@ -72,35 +55,28 @@ GatedClk::isGatedClkEnable(Vertex *enable_vertex,
       && enable_port->direction()->isInput()
       && eval_pred->searchFrom(enable_vertex, mode)) {
     const Sdc *sdc = mode->sdc();
-    FuncExpr *func = nullptr;
-    Vertex *gclk_vertex = nullptr;
     VertexOutEdgeIterator edge_iter(enable_vertex, graph_);
     while (edge_iter.hasNext()) {
       Edge *edge = edge_iter.next();
-      gclk_vertex = edge->to(graph_);
+      Vertex *gclk_vertex = edge->to(graph_);
       const Pin *gclk_pin = gclk_vertex->pin();
       if (edge->role() == TimingRole::combinational()
           && eval_pred->searchTo(gclk_vertex, mode)
           && eval_pred->searchThru(edge, mode)) {
         LibertyPort *gclk_port = network_->libertyPort(gclk_pin);
-        func = gclk_port->function();
-        if (gclk_port
-            && func
+        FuncExpr *func = gclk_port ? gclk_port->function() : nullptr;
+        if (func
             && clk_network->isClock(gclk_vertex)) {
           LibertyPortSet clk_ports = func->ports();
           for (LibertyPort *clk_port : clk_ports) {
-            if (clk_port != enable_port)  {
-              bool is_clk_gate = false;
-              isClkGatingFunc(func, enable_port, clk_port,
-                              is_clk_gate, logic_active_value);
-              if (is_clk_gate) {
-                clk_pin = network_->findPin(inst, clk_port);
+            if (clk_port != enable_port) {
+              if (auto logic_active_value = isClkGatingFunc(func, enable_port,
+                                                            clk_port)) {
+                const Pin *clk_pin = network_->findPin(inst, clk_port);
                 if (clk_pin
                     && !sdc->isDisableClockGatingCheck(clk_pin)
-                    && clk_network->isClock(graph_->pinLoadVertex(clk_pin))) {
-                  is_gated_clk_enable = true;
-                  return;
-                }
+                    && clk_network->isClock(graph_->pinLoadVertex(clk_pin)))
+                  return std::pair{clk_pin, *logic_active_value};
               }
             }
           }
@@ -108,6 +84,7 @@ GatedClk::isGatedClkEnable(Vertex *enable_vertex,
       }
     }
   }
+  return std::nullopt;
 }
 
 PinSet
@@ -139,18 +116,12 @@ GatedClk::gatedClkEnables(Vertex *clk_vertex,
             if (clk_network->isClock(gclk_vertex)) {
               LibertyPortSet enable_ports = func->ports();
               for (LibertyPort *enable_port : enable_ports) {
-                if (enable_port != clk_port)  {
-                  bool is_clk_gate;
-                  LogicValue logic_value;
-                  isClkGatingFunc(func, enable_port, clk_port,
-                                  is_clk_gate, logic_value);
-                  if (is_clk_gate) {
-                    Pin *enable_pin = network_->findPin(inst, enable_port);
-                    if (enable_pin
-                        && !clk_network->isClock(graph_->pinLoadVertex(enable_pin))) {
-                      enable_pins.insert(enable_pin);
-                    }
-                  }
+                if (enable_port != clk_port
+                    && isClkGatingFunc(func, enable_port, clk_port)) {
+                  Pin *enable_pin = network_->findPin(inst, enable_port);
+                  if (enable_pin
+                      && !clk_network->isClock(graph_->pinLoadVertex(enable_pin)))
+                    enable_pins.insert(enable_pin);
                 }
               }
             }
@@ -163,26 +134,23 @@ GatedClk::gatedClkEnables(Vertex *clk_vertex,
   return enable_pins;
 }
 
-void
+std::optional<LogicValue>
 GatedClk::isClkGatingFunc(FuncExpr *func,
                           LibertyPort *enable_port,
-                          LibertyPort *clk_port,
-                          bool &is_clk_gate,
-                          LogicValue &logic_value) const
+                          LibertyPort *clk_port) const
 {
   // The function should be in two-level SOP or POS form depending on "cost".
   // We need to apply literal cofactor if any input port is constant and
   // do "simple" logic minimization based on SOP and POS.
   while (func->op() == FuncExpr::Op::not_)
     func = func->left();
+  LogicValue logic_value;
   if (func->op() == FuncExpr::Op::and_)
     logic_value = LogicValue::one;
   else if (func->op() == FuncExpr::Op::or_)
     logic_value = LogicValue::zero;
-  else {
-    is_clk_gate = false;
-    return;
-  }
+  else
+    return std::nullopt;
 
   FuncExprSet funcs;
   functionClkOperands(func, func->left(), funcs);
@@ -210,15 +178,11 @@ GatedClk::isClkGatingFunc(FuncExpr *func,
   if (need_gating_check) {
     for (FuncExpr *expr : funcs) {
       LibertyPortSet ports = expr->ports();
-      for (LibertyPort *port : ports) {
-        if (port == enable_port) {
-          is_clk_gate = true;
-          return;
-        }
-      }
+      if (ports.contains(enable_port))
+        return logic_value;
     }
   }
-  is_clk_gate = false;
+  return std::nullopt;
 }
 
 void

@@ -2052,8 +2052,7 @@ PathVisitor::visitEdge(const Pin *from_pin,
         prev_mode = mode;
         const MinMax *min_max = from_path->minMax(this);
         const RiseFall *from_rf = from_path->transition(this);
-        TimingArc *arc1, *arc2;
-        arc_set->arcsFrom(from_rf, arc1, arc2);
+        auto [arc1, arc2] = arc_set->arcsFrom(from_rf);
         if (!visitArc(from_pin, from_vertex, from_rf, from_path, edge, arc1, to_pin,
                       to_vertex, min_max, mode))
           return false;
@@ -2192,10 +2191,10 @@ PathVisitor::visitFromPath(const Pin *from_pin,
   }
   else if (edge->role() == TimingRole::latchDtoQ()) {
     if (min_max == MinMax::max() && clk) {
-      arc_delay = search_->deratedDelay(from_vertex, arc, edge, false, min_max,
-                                        dcalc_ap, sdc);
-      latches_->latchOutArrival(from_path, arc, edge, to_tag, arc_delay,
-                                to_arrival);
+      auto latch_out = latches_->latchOutArrival(from_path, arc, edge);
+      to_tag = latch_out.q_tag;
+      arc_delay = latch_out.arc_delay;
+      to_arrival = latch_out.q_arrival;
       if (to_tag)
         to_tag = search_->thruTag(to_tag, edge, to_rf, tag_cache_);
     }
@@ -3267,7 +3266,7 @@ Search::isEndpoint(Vertex *vertex,
           // Unconstrained paths at register clk pins.
           || (unconstrained_paths_ && vertex->isRegClk())
           || (variables_->gatedClkChecksEnabled()
-              && gated_clk_->isGatedClkEnable(vertex, mode)));
+              && gated_clk_->isGatedClkEnable(vertex, mode).has_value()));
 }
 
 bool

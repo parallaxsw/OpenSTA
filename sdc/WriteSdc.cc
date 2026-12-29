@@ -1460,22 +1460,15 @@ void
 WriteSdc::writeDataCheck(DataCheck *check) const
 {
   for (auto setup_hold : SetupHold::range()) {
-    float margin;
-    bool one_value;
-    check->marginIsOneValue(setup_hold, margin, one_value);
-    if (one_value)
+    if (auto margin = check->marginIsOneValue(setup_hold))
       writeDataCheck(check, RiseFallBoth::riseFall(),
-                     RiseFallBoth::riseFall(), setup_hold, margin);
+                     RiseFallBoth::riseFall(), setup_hold, *margin);
     else {
       for (auto from_rf : RiseFall::range()) {
         for (auto to_rf : RiseFall::range()) {
-          float margin;
-          bool margin_exists;
-          check->margin(from_rf, to_rf, setup_hold, margin, margin_exists);
-          if (margin_exists) {
+          if (auto margin = check->margin(from_rf, to_rf, setup_hold))
             writeDataCheck(check, from_rf->asRiseFallBoth(),
-                           to_rf->asRiseFallBoth(), setup_hold, margin);
-          }
+                           to_rf->asRiseFallBoth(), setup_hold, *margin);
         }
       }
     }
@@ -1955,9 +1948,7 @@ WriteSdc::writeDriveResistances() const
     if (drive) {
       for (auto rf : RiseFall::range()) {
         if (drive->driveResistanceMinMaxEqual(rf)) {
-          float res;
-          bool exists;
-          drive->driveResistance(rf, MinMax::max(), res, exists);
+          float res = *drive->driveResistance(rf, MinMax::max());
           sta::print(stream_, "set_drive {} ",
                     riseFallFlag(rf));
           writeResistance(res);
@@ -1967,14 +1958,11 @@ WriteSdc::writeDriveResistances() const
         }
         else {
           for (auto min_max : MinMax::range()) {
-            float res;
-            bool exists;
-            drive->driveResistance(rf, min_max, res, exists);
-            if (exists) {
+            if (auto res = drive->driveResistance(rf, min_max)) {
               sta::print(stream_, "set_drive {} {} ",
                          riseFallFlag(rf),
                          minMaxFlag(min_max));
-              writeResistance(res);
+              writeResistance(*res);
               sta::print(stream_, " ");
               writeGetPort(port);
               sta::print(stream_, "\n");
