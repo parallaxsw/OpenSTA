@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <map>
 #include <string_view>
+#include <atomic>
 
 #include "ConcreteLibrary.hh"
 #include "Error.hh"
@@ -267,7 +268,7 @@ ConcreteNetTermIterator::next()
 
 ////////////////////////////////////////////////////////////////
 
-ObjectId ConcreteNetwork::object_id_ = 0;
+std::atomic<ObjectId> ConcreteNetwork::object_id_ = 0;
 
 ConcreteNetwork::ConcreteNetwork() :
   NetworkReader(),
@@ -693,7 +694,7 @@ ConcreteNetwork::setDirection(Port *port,
 ObjectId
 ConcreteNetwork::nextObjectId()
 {
-  return object_id_++;
+  return object_id_.fetch_add(1, std::memory_order_relaxed);
 }
 
 ////////////////////////////////////////////////////////////////
