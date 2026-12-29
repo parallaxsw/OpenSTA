@@ -69,7 +69,7 @@ proc_redirect read_sdf {
       set cond_use "NULL"
     }
     if { $cond_use == "min_max" \
-           && { [operating_condition_analysis_type] == "single" }} {
+           && [operating_condition_analysis_type] == "single" } {
       sta_error 621 "-cond_use min_max cannot be used with analysis type single."
     }
   }
