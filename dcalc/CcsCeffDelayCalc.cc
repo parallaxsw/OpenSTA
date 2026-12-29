@@ -93,6 +93,7 @@ CcsCeffDelayCalc::gateDelay(const Pin *drvr_pin,
                             const Scene *scene,
                             const MinMax *min_max)
 {
+  drvr_pin_ = drvr_pin;
   in_slew_ = delayAsFloat(in_slew);
   load_cap_ = load_cap;
   parasitics_ = scene->parasitics(min_max);
@@ -667,17 +668,8 @@ CcsCeffDelayCalc::reportGateDelay(const Pin *drvr_pin,
                                   const MinMax *min_max,
                                   int digits)
 {
-  Parasitic *pi_elmore = nullptr;
-  const RiseFall *rf = arc->toEdge()->asRiseFall();
-  if (parasitic && !parasitics_->isPiElmore(parasitic)) {
-    pi_elmore =
-        parasitics_->reduceToPiElmore(parasitic, drvr_pin_, rf, scene, min_max);
-  }
-  std::string report =
-      table_dcalc_->reportGateDelay(drvr_pin, arc, in_slew, load_cap, pi_elmore,
-                                    load_pin_index_map, scene, min_max, digits);
-  parasitics_->deleteDrvrReducedParasitics(drvr_pin);
-  return report;
+  return table_dcalc_->reportGateDelay(drvr_pin, arc, in_slew, load_cap, parasitic,
+                                       load_pin_index_map, scene, min_max, digits);
 }
 
 void
