@@ -1903,38 +1903,43 @@ GraphDelayCalc::reportDelayCalc(const Edge *edge,
 
 void
 GraphDelayCalc::minPeriod(const Pin *pin,
-                          const Scene *scene,
-                          // Return values.
-                          float &min_period,
-                          bool &exists)
+                         const Scene *scene,
+                         // Return values.
+                         float &min_period,
+                         bool &exists)
 {
   exists = false;
   const MinMax *min_max = MinMax::max();
   const DcalcAPIndex dcalc_ap_index = scene->dcalcAnalysisPtIndex(min_max);
-  // Sdf annotation.
-  float min_period1 = 0.0;
-  bool exists1 = false;
-  graph_->periodCheckAnnotation(pin, dcalc_ap_index, min_period, exists);
-  if (exists1
-      && (!exists || min_period1 < min_period)) {
-    min_period = min_period1;
-    exists = true;
-  }
-  if (!exists) {
-    // Liberty timing group timing_type minimum_period.
-    Vertex *vertex = graph_->pinLoadVertex(pin);
-    Edge *edge;
-    TimingArc *arc;
-    graph_->minPeriodArc(vertex, RiseFall::rise(), edge, arc);
-    if (edge) {
-      exists = true;
-      min_period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
+  const Mode *mode = scene->mode();
+  const Sdc *sdc = mode->sdc();
+  const Sim *sim = mode->sim();
+  Vertex *vertex = graph_->pinLoadVertex(pin);
+  // Look for a period timing arc from/to the pin.
+  if (vertex) {
+    VertexOutEdgeIterator edges(vertex, graph_);
+    while (edges.hasNext()) {
+      Edge *edge = edges.next();
+      if (edge->role() == TimingRole::period()
+          && !sim->isDisabledCond(edge)
+          && !sdc->isDisabledConstraint(edge)) {
+        // The clock period must satisfy every enabled check.
+        for (const TimingArc *arc : edge->timingArcSet()->arcs()) {
+          float period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
+          if (!exists
+              || period > min_period) {
+            min_period = period;
+            exists = true;
+          }
+        }
+      }
     }
   }
   if (!exists) {
     // Liberty port min_period attribute.
     LibertyPort *port = network_->libertyPort(pin);
     if (port) {
+      auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
       Instance *inst = network_->instance(pin);
       for (const Mode *mode : modes_) {
         const Sdc *sdc = mode->sdc();
@@ -1943,10 +1948,17 @@ GraphDelayCalc::minPeriod(const Pin *pin,
         float min_period1 = 0.0;
         bool exists1 = false;
         port->minPeriod(op_cond, pvt, min_period1, exists1);
-        if (exists1 
-            && (!exists || min_period1 < min_period)) {
-          min_period = min_period1;
-          exists = true;
+        if (exists1) {
+          if (annotation) {
+            min_period = *annotation;
+            exists = true;
+            break;
+          }
+          if (!exists
+              || min_period1 < min_period) {
+            min_period = min_period1;
+            exists = true;
+          }
         }
       }
     }

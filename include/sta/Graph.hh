@@ -27,6 +27,8 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <vector>
 
 #include "Delay.hh"
 #include "GraphClass.hh"
@@ -47,7 +49,6 @@ using VertexTable = ObjectTable<Vertex>;
 using EdgeTable = ObjectTable<Edge>;
 using PinVertexMap = std::map<const Pin*, Vertex*>;
 using VertexEdgeIterator = Iterator<Edge*>;
-using PeriodCheckAnnotations = std::map<const Pin*, float*, PinIdLess>;
 using EdgeId = ObjectId;
 
 static constexpr EdgeId edge_id_null = object_id_null;
@@ -175,20 +176,15 @@ public:
                         // Return values.
                         Edge *&edge,
                         TimingArc *&arc);
-  void minPeriodArc(Vertex *vertex,
-                    const RiseFall *rf,
-                    // Return values.
-                    Edge *&edge,
-                    TimingArc *&arc);
-  // Sdf period check annotation.
-  void periodCheckAnnotation(const Pin *pin,
-                             DcalcAPIndex ap_index,
-                             // Return values.
-                             float &period,
-                             bool &exists);
-  void setPeriodCheckAnnotation(const Pin *pin,
-                                DcalcAPIndex ap_index,
-                                float period);
+
+  // SDF overrides for the Liberty pin min_period attribute, not timing arcs.
+  std::optional<float>
+  pinPeriodAnnotation(const Pin *pin,
+                      DcalcAPIndex ap_index) const;
+  void
+  setPinPeriodAnnotation(const Pin *pin,
+                         DcalcAPIndex ap_index,
+                         float period);
 
   // Remove all delay and slew annotations.
   void removeDelaySlewAnnotations();
@@ -213,7 +209,6 @@ protected:
   void makePortInstanceEdges(const Instance *inst,
                              LibertyCell *cell,
                              LibertyPort *from_to_port);
-  void removePeriodCheckAnnotations();
   void makeVertexSlews(Vertex *vertex);
   void deleteInEdge(Vertex *vertex,
                     Edge *edge);
@@ -231,8 +226,8 @@ protected:
   //  driver/source (top level input, instance pin output) vertex
   //  in pin_bidirect_drvr_vertex_map
   PinVertexMap pin_bidirect_drvr_vertex_map_;
-  // Sdf period check annotations.
-  PeriodCheckAnnotations period_check_annotations_;
+  std::map<const Pin*, std::vector<std::optional<float>>, PinIdLess>
+    pin_period_annotations_;
   // Register/latch clock vertices to search from.
   VertexSet reg_clk_vertices_;
   DcalcAPIndex ap_count_;
@@ -441,6 +436,9 @@ protected:
   unsigned object_idx_:VertexTable::idx_bits;
 
 private:
+  void
+  clearArcDelayAnnotations();
+
   friend class Graph;
   friend class GraphDelays1;
   friend class GraphSlewsDelays1;

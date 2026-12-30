@@ -24,6 +24,7 @@
 
 #include "sdf/ReportAnnotation.hh"
 
+#include <optional>
 #include <string_view>
 
 #include "Graph.hh"
@@ -73,14 +74,17 @@ protected:
     count_internal_net = TimingRole::index_max,
     count_input_net,
     count_output_net,
+    count_pin_period,
   };
-  static const int count_index_max =
-      static_cast<int>(CountIndex::count_output_net) + 1;
+  static const size_t count_index_count =
+      static_cast<size_t>(CountIndex::count_pin_period) + 1;
+  static const size_t count_pin_period = static_cast<size_t>(CountIndex::count_pin_period);
   static int count_delay;
 
+  std::optional<bool>
+  pinPeriodAnnotation(Vertex *vertex) const;
   void init();
   void findCounts();
-  void findPeriodCount(Pin *pin);
   void reportDelayCounts();
   void reportCheckCounts();
   void reportArcs();
@@ -90,9 +94,6 @@ protected:
   void reportArcs(Vertex *vertex,
                   bool report_annotated,
                   int &i);
-  void reportPeriodArcs(const Pin *pin,
-                        bool report_annotated,
-                        int &i);
   void reportCount(std::string_view title,
                    int index,
                    int &total,
@@ -111,11 +112,11 @@ protected:
   bool report_unannotated_;
   bool report_constant_arcs_;
 
-  int edge_count_[count_index_max];
-  int edge_annotated_count_[count_index_max];
-  int edge_constant_count_[count_index_max];
-  int edge_constant_annotated_count_[count_index_max];
-  bool report_role_[count_index_max];
+  int edge_count_[count_index_count];
+  int edge_annotated_count_[count_index_count];
+  int edge_constant_count_[count_index_count];
+  int edge_constant_annotated_count_[count_index_count];
+  bool report_role_[count_index_count];
   PinSet unannotated_pins_;
   PinSet annotated_pins_;
 };
@@ -258,6 +259,7 @@ ReportAnnotated::ReportAnnotated(const Scene *scene,
   report_role_[TimingRole::width()->index()] = report_width;
   report_role_[TimingRole::period()->index()] = report_period;
   report_role_[TimingRole::skew()->index()] = report_max_skew;
+  report_role_[count_pin_period] = report_period;
 }
 
 void
@@ -287,6 +289,8 @@ ReportAnnotated::reportCheckCounts()
   reportCheckCount(TimingRole::nochange(), total, annotated_total);
   reportCheckCount(TimingRole::width(), total, annotated_total);
   reportCheckCount(TimingRole::period(), total, annotated_total);
+  if (edge_count_[count_pin_period] > 0)
+    reportCount("pin period checks", count_pin_period, total, annotated_total);
   reportCheckCount(TimingRole::skew(), total, annotated_total);
 
   report_->report(
@@ -313,7 +317,7 @@ void
 ReportAnnotated::init()
 {
   count_delay = TimingRole::sdfIopath()->index();
-  for (int i = 0; i < count_index_max; i++) {
+  for (size_t i = 0; i < count_index_count; i++) {
     edge_count_[i] = 0;
     edge_annotated_count_[i] = 0;
     edge_constant_count_[i] = 0;
@@ -362,8 +366,49 @@ ReportAnnotated::findCounts()
         }
       }
     }
-    findPeriodCount(from_pin);
+    if (report_role_[count_pin_period]) {
+      auto annotated = pinPeriodAnnotation(from_vertex);
+      if (annotated.has_value()) {
+        edge_count_[count_pin_period]++;
+        if (*annotated) {
+          edge_annotated_count_[count_pin_period]++;
+          if (report_annotated_)
+            annotated_pins_.insert(from_pin);
+        }
+        else if (report_unannotated_)
+          unannotated_pins_.insert(from_pin);
+      }
+    }
   }
+}
+
+// Return the annotation status for a pin period check, if it has no period arcs.
+std::optional<bool>
+ReportAnnotated::pinPeriodAnnotation(Vertex *vertex) const
+{
+  if (!vertex->isBidirectDriver()) {
+    const Pin *pin = vertex->pin();
+    const LibertyPort *port = network_->libertyPort(pin);
+    if (port) {
+      float period;
+      bool exists;
+      port->minPeriod(period, exists);
+      if (exists) {
+        VertexOutEdgeIterator edges(vertex, graph_);
+        while (edges.hasNext()) {
+          Edge *edge = edges.next();
+          if (edge->role() == TimingRole::period()
+              && edge->to(graph_) == vertex
+              && edge->timingArcSet()->arcCount() != 0)
+            return std::nullopt;
+        }
+        // The effective minimum period uses the max analysis point.
+        DcalcAPIndex ap_index = scene_->dcalcAnalysisPtIndex(MinMax::max());
+        return graph_->pinPeriodAnnotation(pin, ap_index).has_value();
+      }
+    }
+  }
+  return std::nullopt;
 }
 
 bool
@@ -400,36 +445,6 @@ ReportAnnotated::roleIndex(const TimingRole *role,
         && (role == TimingRole::latchSetup() || role == TimingRole::latchHold()))
       role = role->genericRole();
     return role->index();
-  }
-}
-
-// Width and period checks are not edges in the graph so
-// they require special handling.
-void
-ReportAnnotated::findPeriodCount(Pin *pin)
-{
-  LibertyPort *port = network_->libertyPort(pin);
-  if (port) {
-    DcalcAPIndex ap_index = 0;
-    float value;
-    bool exists, annotated;
-    int period_index = TimingRole::period()->index();
-    if (report_role_[period_index]) {
-      port->minPeriod(value, exists);
-      if (exists) {
-        edge_count_[period_index]++;
-        graph_->periodCheckAnnotation(pin, ap_index, value, annotated);
-        if (annotated) {
-          edge_annotated_count_[period_index]++;
-          if (report_annotated_)
-            annotated_pins_.insert(pin);
-        }
-        else {
-          if (report_unannotated_)
-            unannotated_pins_.insert(pin);
-        }
-      }
-    }
   }
 }
 
@@ -477,8 +492,7 @@ ReportAnnotated::reportArcs(const std::string &header,
     graph_->verticesApply(pin, [this, report_annotated, &i] (Vertex *vertex) {
       reportArcs(vertex, report_annotated, i);
     });
-    reportPeriodArcs(pin, report_annotated, i);
-    if (max_lines_ != 0 && i > max_lines_)
+    if (max_lines_ != 0 && i >= max_lines_)
       break;
   }
 }
@@ -515,29 +529,10 @@ ReportAnnotated::reportArcs(Vertex *vertex,
       i++;
     }
   }
-}
-
-void
-ReportAnnotated::reportPeriodArcs(const Pin *pin,
-                                  bool report_annotated,
-                                  int &i)
-{
-  LibertyPort *port = network_->libertyPort(pin);
-  if (port) {
-    DcalcAPIndex ap_index = 0;
-    int period_index = TimingRole::period()->index();
-    if (report_role_[period_index] && (max_lines_ == 0 || i < max_lines_)) {
-      float value;
-      bool exists, annotated;
-      port->minPeriod(value, exists);
-      if (exists) {
-        edge_count_[period_index]++;
-        graph_->periodCheckAnnotation(pin, ap_index, value, annotated);
-        if (annotated == report_annotated) {
-          report_->report(" {:<18} {}", "period", network_->pathName(pin));
-          i++;
-        }
-      }
+  if (report_role_[count_pin_period] && (max_lines_ == 0 || i < max_lines_)) {
+    if (pinPeriodAnnotation(vertex) == report_annotated) {
+      report_->report(" {:<18} {}", "period", network_->pathName(from_pin));
+      i++;
     }
   }
 }
