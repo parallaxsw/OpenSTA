@@ -40,7 +40,6 @@
   (TIMINGCHECK
    (SETUP D (posedge CK) (.5:.5:.5))
    (HOLD D (posedge CK) (.1:.1:.1))
-   (PERIOD (posedge CK) (1.0:2.0:3.0))
   )
   )
 (CELL
@@ -54,7 +53,6 @@
   (TIMINGCHECK
    (SETUP D (posedge CK) (.5:.5:.5))
    (HOLD D (posedge CK) (.1:.1:.1))
-   (PERIOD (posedge CK) (1.0:2.0:3.0))
   )
   )
 (CELL
@@ -68,7 +66,6 @@
   (TIMINGCHECK
    (SETUP D (posedge CK) (.5:.5:.5))
    (HOLD D (posedge CK) (.1:.1:.1))
-   (PERIOD (posedge CK) (1.0:2.0:3.0))
   )
   )
  (CELL

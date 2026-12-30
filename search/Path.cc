@@ -522,12 +522,9 @@ Path::vertexPath(const Vertex *vertex,
   const Search *search = sta->search();
   TagGroup *tag_group = search->tagGroup(vertex);
   if (tag_group) {
-    size_t path_index;
-    bool exists;
-    tag_group->pathIndex(tag, path_index, exists);
-    if (exists) {
+    if (auto path_index = tag_group->pathIndex(tag)) {
       Path *paths = vertex->paths();
-      Path &src_vpath = paths[path_index];
+      Path &src_vpath = paths[*path_index];
       if (!src_vpath.isNull())
         return &src_vpath;
     }

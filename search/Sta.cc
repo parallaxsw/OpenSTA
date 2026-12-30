@@ -29,6 +29,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "ArcDelayCalc.hh"
@@ -1885,13 +1886,9 @@ Sta::disabledConstantPins(Edge *edge,
   }
   else {
     const Instance *inst = network_->instance(to_pin);
-    bool is_disabled;
-    FuncExpr *disable_cond;
-    sim->isDisabledCond(edge, inst, is_disabled, disable_cond);
-    if (is_disabled)
+    if (FuncExpr *disable_cond = sim->isDisabledCond(edge, inst))
       exprConstantPins(disable_cond, inst, mode, pins);
-    sim->isDisabledMode(edge, inst, is_disabled, disable_cond);
-    if (is_disabled)
+    if (FuncExpr *disable_cond = sim->isDisabledMode(edge, inst))
       exprConstantPins(disable_cond, inst, mode, pins);
     if (hasDisabledArcs(edge, mode)) {
       LibertyPort *to_port = network_->libertyPort(to_pin);
@@ -3676,10 +3673,7 @@ Slack
 Sta::worstSlack(const MinMax *min_max)
 {
   searchPreamble();
-  Slack worst_slack;
-  Vertex *worst_vertex;
-  search_->worstSlack(min_max, worst_slack, worst_vertex);
-  return worst_slack;
+  return search_->worstSlack(min_max).first;
 }
 
 void
@@ -3689,7 +3683,7 @@ Sta::worstSlack(const MinMax *min_max,
                 Vertex *&worst_vertex)
 {
   searchPreamble();
-  search_->worstSlack(min_max, worst_slack, worst_vertex);
+  std::tie(worst_slack, worst_vertex) = search_->worstSlack(min_max);
 }
 
 void
@@ -3700,7 +3694,7 @@ Sta::worstSlack(const Scene *scene,
                 Vertex *&worst_vertex)
 {
   searchPreamble();
-  search_->worstSlack(scene, min_max, worst_slack, worst_vertex);
+  std::tie(worst_slack, worst_vertex) = search_->worstSlack(scene, min_max);
 }
 
 ////////////////////////////////////////////////////////////////
@@ -5156,8 +5150,7 @@ Sta::makeInstanceAfter(const Instance *inst)
         LibertyPort *lib_port = port_iter.next();
         Pin *pin = network_->findPin(inst, lib_port);
         if (pin) {
-          Vertex *vertex, *bidir_drvr_vertex;
-          graph_->makePinVertices(pin, vertex, bidir_drvr_vertex);
+          auto [vertex, bidir_drvr_vertex] = graph_->makePinVertices(pin);
           if (vertex)
             search_->endpointInvalid(vertex);
           if (bidir_drvr_vertex)
@@ -5176,8 +5169,7 @@ void
 Sta::makePortPinAfter(Pin *pin)
 {
   if (graph_) {
-    Vertex *vertex, *bidir_drvr_vertex;
-    graph_->makePinVertices(pin, vertex, bidir_drvr_vertex);
+    graph_->makePinVertices(pin);
     for (auto &[name, parasitics] : parasitics_name_map_)
       parasitics->ensureParasitics(pin);
   }
@@ -5365,8 +5357,7 @@ Sta::connectPinAfter(const Pin *pin)
       }
     }
     else {
-      Vertex *vertex, *bidir_drvr_vertex;
-      graph_->pinVertices(pin, vertex, bidir_drvr_vertex);
+      const auto [vertex, bidir_drvr_vertex] = graph_->vertices(pin);
       if (vertex) {
         search_->arrivalInvalid(vertex);
         search_->requiredInvalid(vertex);

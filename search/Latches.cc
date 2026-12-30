@@ -47,46 +47,33 @@ Latches::Latches(StaState *sta) :
 {
 }
 
-void
+Latches::LatchRequired
 Latches::latchRequired(const Path *data_path,
                        const Path *enable_path,
                        const Path *disable_path,
                        const MultiCyclePath *mcp,
                        const PathDelay *path_delay,
                        Arrival src_clk_latency,
-                       const ArcDelay &margin,
-                       // Return values.
-                       Required &required,
-                       Arrival &borrow,
-                       Arrival &adjusted_data_arrival,
-                       Delay &time_given_to_startpoint) const
+                       const ArcDelay &margin) const
 {
   Sdc *sdc = data_path->sdc(this);
   const Arrival data_arrival = data_path->arrival();
+  Arrival adjusted_data_arrival = data_arrival;
+  Delay borrow = 0.0;
+  Delay time_given_to_startpoint = 0.0;
   float max_delay = 0.0;
   bool ignore_clk_latency = false;
   if (path_delay) {
     max_delay = path_delay->delay();
     ignore_clk_latency = path_delay->ignoreClkLatency();
   }
-  if (ignore_clk_latency) {
-      required = delaySum(src_clk_latency, max_delay, this);
-      borrow = 0.0;
-      adjusted_data_arrival = data_arrival;
-      time_given_to_startpoint = 0.0;
-  }
+  Required required;
+  if (ignore_clk_latency)
+    required = delaySum(src_clk_latency, max_delay, this);
   else if (enable_path && disable_path) {
     debugPrint(debug_, "latch", 1, "latch {}",
                sdc_network_->pathName(data_path->pin(this)));
-    Delay open_latency, latency_diff, max_borrow;
-    float nom_pulse_width, open_uncertainty;
-    Crpr open_crpr, crpr_diff;
-    bool borrow_limit_exists;
-    latchBorrowInfo(data_path, enable_path, disable_path, margin,
-                    ignore_clk_latency,
-                    nom_pulse_width, open_latency, latency_diff,
-                    open_uncertainty, open_crpr, crpr_diff, max_borrow,
-                    borrow_limit_exists);
+    auto info = latchBorrowInfo(data_path, enable_path, disable_path, margin, false);
     const ClockEdge *data_clk_edge = data_path->clkEdge(this);
     const ClockEdge *enable_clk_edge = enable_path->clkEdge(this);
     const TimingRole *check_role =
@@ -100,36 +87,32 @@ Latches::latchRequired(const Path *data_path,
     // checkTgtClkArrival broken down into components.
     Arrival enable_arrival = delaySum(max_delay
                                       + tgt_clk_time
-                                      + open_uncertainty
+                                      + info.open_uncertainty
                                       + PathEnd::checkSetupMcpAdjustment(data_clk_edge,
                                                                          enable_clk_edge,
                                                                          mcp, 1, sdc),
-                                      open_latency,
+                                      info.open_latency,
                                       this);
-    enable_arrival = delaySum(enable_arrival, open_crpr, this);
+    enable_arrival = delaySum(enable_arrival, info.open_crpr, this);
     debugPrint(debug_, "latch", 1, "data {} enable {}",
                delayAsString(data_arrival, this),
                delayAsString(enable_arrival, this));
-    if (delayLessEqual(data_arrival, enable_arrival, this)) {
-      // Data arrives before latch opens.
+    // Data arrives before latch opens.
+    if (delayLessEqual(data_arrival, enable_arrival, this))
       required = enable_arrival;
-      borrow = 0.0;
-      adjusted_data_arrival = data_arrival;
-      time_given_to_startpoint = 0.0;
-    }
     else {
       // Data arrives while latch is transparent.
       borrow = delayDiff(data_arrival, enable_arrival, this);
-      if (delayLessEqual(borrow, max_borrow, this))
+      if (delayLessEqual(borrow, info.max_borrow, this))
         required = data_arrival;
       else {
-        borrow = max_borrow;
-        required = delaySum(enable_arrival, max_borrow, this);
+        borrow = info.max_borrow;
+        required = delaySum(enable_arrival, info.max_borrow, this);
       }
       time_given_to_startpoint = delaySum(delaySum(borrow,
-                                                   open_uncertainty,
+                                                   info.open_uncertainty,
                                                    this),
-                                          open_crpr, this);
+                                          info.open_crpr, this);
 
       // Cycle accounting for required time is with respect to the
       // data clock zeroth cycle.  The data departs the latch
@@ -139,45 +122,32 @@ Latches::latchRequired(const Path *data_path,
       adjusted_data_arrival = delaySum(required, data_shift_to_enable_clk, this);
     }
   }
-  else if (disable_path) {
+  // Borrow cannot be determined without enable path.
+  else if (disable_path)
     required = delayDiff(delaySum(max_delay,
                                   search_->clkPathArrival(disable_path),
                                   this),
                          margin, this);
-    // Borrow cannot be determined without enable path.
-    borrow = 0.0;
-    adjusted_data_arrival = data_arrival;
-    time_given_to_startpoint = 0.0;
-  }
-  else {
+  else
     required = max_delay;
-    borrow = 0.0;
-    adjusted_data_arrival = data_arrival;
-    time_given_to_startpoint = 0.0;
-  }
   debugPrint(debug_, "latch", 2, "req {} borrow {} time_given {} adj_arrival {}",
              delayAsString(required, this),
              delayAsString(borrow, this),
              delayAsString(time_given_to_startpoint, this),
              delayAsString(adjusted_data_arrival, this));
+  return {required, borrow, adjusted_data_arrival, time_given_to_startpoint};
 }
 
-void
+Latches::LatchBorrowInfo
 Latches::latchBorrowInfo(const Path *data_path,
                          const Path *enable_path,
                          const Path *disable_path,
                          const ArcDelay &margin,
-                         bool ignore_clk_latency,
-                         // Return values.
-                         float &nom_pulse_width,
-                         Delay &open_latency,
-                         Delay &latency_diff,
-                         float &open_uncertainty,
-                         Crpr &open_crpr,
-                         Crpr &crpr_diff,
-                         Delay &max_borrow,
-                         bool &borrow_limit_exists) const
+                         bool ignore_clk_latency) const
 {
+  LatchBorrowInfo info{};
+  auto &[nom_pulse_width, open_latency, latency_diff, open_uncertainty,
+         open_crpr, crpr_diff, max_borrow, borrow_limit_exists] = info;
   if (data_path && enable_path && disable_path) {
     Sdc *sdc = data_path->sdc(this);
     const ClockEdge *data_clk_edge = data_path->clkEdge(this);
@@ -188,13 +158,7 @@ Latches::latchBorrowInfo(const Path *data_path,
     open_uncertainty = PathEnd::checkClkUncertainty(data_clk_edge, enable_clk_edge,
                                                     enable_path,
                                                     TimingRole::latchSetup(), sdc);
-    if (ignore_clk_latency) {
-      open_latency = 0.0;
-      latency_diff = 0.0;
-      open_crpr = 0.0;
-      crpr_diff = 0.0;
-    }
-    else {
+    if (!ignore_clk_latency) {
       CheckCrpr *check_crpr = search_->checkCrpr();
       open_crpr = check_crpr->checkCrpr(data_path, enable_path);
       Crpr close_crpr = check_crpr->checkCrpr(data_path, disable_path);
@@ -218,14 +182,6 @@ Latches::latchBorrowInfo(const Path *data_path,
                              delaySum(delaySum(latency_diff, crpr_diff, this),
                                       margin, this), this);
   }
-  else {
-    nom_pulse_width = 0.0;
-    open_uncertainty = 0.0;
-    open_latency = 0.0;
-    latency_diff = 0.0;
-    open_crpr = 0.0;
-    crpr_diff = 0.0;
-  }
   debugPrint(debug_, "latch", 2, "nom_width {} open_lat {} lat_diff {} open_uncert {}",
              delayAsString(nom_pulse_width, this),
              delayAsString(open_latency, this),
@@ -236,22 +192,18 @@ Latches::latchBorrowInfo(const Path *data_path,
              delayAsString(crpr_diff, this),
              delayAsString(open_uncertainty, this),
              borrow_limit_exists ? delayAsString(max_borrow, this) : "none");
+  return info;
 }
 
-void
+Latches::LatchRequired
 Latches::latchRequired(const Path *data_path,
                        const Path *enable_path,
-                       const Path *disable_path,
-                       // Return values.
-                       Required &required,
-                       Arrival &borrow,
-                       Arrival &adjusted_data_arrival,
-                       Delay &time_given_to_startpoint) const
+                       const Path *disable_path) const
 {
   Sdc *sdc = data_path->sdc(this);
   Vertex *data_vertex = data_path->vertex(this);
   const RiseFall *data_rf = data_path->transition(this);
-  ArcDelay setup = latchSetupMargin(data_vertex,data_rf,disable_path);
+  ArcDelay setup = latchSetupMargin(data_vertex, data_rf, disable_path);
   ExceptionPath *excpt = search_->exceptionTo(ExceptionPathType::any,
                                               data_path, data_vertex->pin(),
                                               data_rf,
@@ -263,10 +215,8 @@ Latches::latchRequired(const Path *data_path,
   Arrival src_clk_latency = 0.0;
   if (path_delay && path_delay->ignoreClkLatency())
     src_clk_latency = search_->pathClkPathArrival(data_path);
-  latchRequired(data_path, enable_path, disable_path, mcp,
-                path_delay, src_clk_latency, setup,
-                required, borrow, adjusted_data_arrival,
-                time_given_to_startpoint);
+  return latchRequired(data_path, enable_path, disable_path, mcp,
+                       path_delay, src_clk_latency, setup);
 }
 
 // Find the latch enable open/close path from the close/open path.
@@ -301,10 +251,7 @@ Latches::latchEnablePath(const Path *q_path,
   const Mode *mode = scene->mode();
   const MinMax *tgt_min_max = q_path->tgtClkMinMax(this);
   const Instance *latch = network_->instance(q_path->pin(this));
-  Vertex *en_vertex;
-  const RiseFall *en_rf;
-  LatchEnableState state;
-  latchDtoQEnable(d_q_edge, latch, mode, en_vertex, en_rf, state);
+  auto [en_vertex, en_rf, state] = latchDtoQEnable(d_q_edge, latch, mode);
   if (state == LatchEnableState::enabled) {
     VertexPathIterator path_iter(en_vertex, scene, tgt_min_max, en_rf, this);
     while (path_iter.hasNext()) {
@@ -323,18 +270,14 @@ Latches::latchEnablePath(const Path *q_path,
 // time when the latch is transparent using the open/close arrival
 // times of the enable.  The to_tag for Q is adjusted to the that of
 // the enable open edge.
-void
+Latches::LatchOutArrival
 Latches::latchOutArrival(const Path *data_path,
                          const TimingArc *d_q_arc,
-                         const Edge *d_q_edge,
-                         // Return values.
-                         Tag *&q_tag,
-                         ArcDelay &arc_delay,
-                         Arrival &q_arrival)
+                         const Edge *d_q_edge)
 {
-  q_tag = nullptr;
-  arc_delay = 0.0;
-  q_arrival = 0.0;
+  Tag *q_tag = nullptr;
+  ArcDelay arc_delay = 0.0;
+  Arrival q_arrival = 0.0;
 
   Scene *scene = data_path->scene(this);
   Sdc *sdc = scene->sdc();
@@ -343,10 +286,7 @@ Latches::latchOutArrival(const Path *data_path,
   const Instance *inst = network_->instance(data_vertex->pin());
   const MinMax *min_max = data_path->minMax(this);
   DcalcAPIndex dcalc_ap = data_path->dcalcAnalysisPtIndex(this);
-  Vertex *enable_vertex;
-  const RiseFall *enable_rf;
-  LatchEnableState state;
-  latchDtoQEnable(d_q_edge, inst, mode, enable_vertex, enable_rf, state);
+  auto [enable_vertex, enable_rf, state] = latchDtoQEnable(d_q_edge, inst, mode);
   // Latch enable may be missing if library is malformed.
   switch (state) {
   case LatchEnableState::closed:
@@ -395,17 +335,12 @@ Latches::latchOutArrival(const Path *data_path,
         if (!(excpt && (excpt->isFalse()
                         || excpt->isPathDelay()))) {
           Path *disable_path = latchEnableOtherPath(enable_path);
-          Delay borrow, time_given_to_startpoint;
-          Arrival adjusted_data_arrival;
-          Required required;
-          latchRequired(data_path, enable_path, disable_path,
-                        required, borrow, adjusted_data_arrival,
-                        time_given_to_startpoint);
-          if (delayGreater(borrow, 0.0, this)) {
+          auto timing = latchRequired(data_path, enable_path, disable_path);
+          if (delayGreater(timing.borrow, 0.0, this)) {
             // Latch is transparent when data arrives.
             arc_delay = search_->deratedDelay(data_vertex, d_q_arc, d_q_edge,
                                               false, min_max, dcalc_ap, sdc);
-            q_arrival = delaySum(adjusted_data_arrival, arc_delay, this);
+            q_arrival = delaySum(timing.adjusted_data_arrival, arc_delay, this);
             // Tag switcheroo - data passing thru gets latch enable tag.
             // States and path ap come from Q, everything else from enable.
             Path *crpr_clk_path = crprActive(mode) ? enable_path : nullptr;
@@ -437,7 +372,7 @@ Latches::latchOutArrival(const Path *data_path,
                                        MinMax::max(), q_clk_info, false,
                                        nullptr, false, states, true, nullptr);
           }
-          return;
+          return {q_tag, arc_delay, q_arrival};
         }
       }
     }
@@ -445,6 +380,7 @@ Latches::latchOutArrival(const Path *data_path,
     break;
   }
   }
+  return {q_tag, arc_delay, q_arrival};
 }
 
 ExceptionPath *
@@ -496,41 +432,29 @@ Latches::latchSetupMargin(Vertex *data_vertex,
   return 0.0;
 }
 
-void
+std::pair<Arrival, Path*>
 Latches::latchTimeGivenToStartpoint(const Path *d_path,
                                     const Path *q_path,
-                                    const Edge *d_q_edge,
-                                    // Return values.
-                                    Arrival &time_given,
-                                    Path *&enable_path) const
+                                    const Edge *d_q_edge) const
 {
-  enable_path = latchEnablePath(q_path, d_q_edge);
+  Path *enable_path = latchEnablePath(q_path, d_q_edge);
   if (enable_path
       && enable_path->isClock(this)) {
     Path *disable_path = latchEnableOtherPath(enable_path);
-    Delay borrow;
-    Required required;
-    Arrival adjusted_data_arrival;
-    latchRequired(d_path, enable_path, disable_path,
-                  required, borrow, adjusted_data_arrival, time_given);
+    auto timing = latchRequired(d_path, enable_path, disable_path);
+    return {timing.time_given_to_startpoint, enable_path};
   }
-  else {
-    time_given = 0.0;
-    enable_path = nullptr;
-  }
+  return {0.0, nullptr};
 }
 
-void
+Latches::LatchDtoQEnable
 Latches::latchDtoQEnable(const Edge *d_q_edge,
                          const Instance *inst,
-                         const Mode *mode,
-                         // Return values.
-                         Vertex *&enable_vertex,
-                         const RiseFall *&enable_rf,
-                         LatchEnableState &state) const
+                         const Mode *mode) const
 {
-  enable_vertex = nullptr;
-  state = LatchEnableState::open;
+  Vertex *enable_vertex = nullptr;
+  const RiseFall *enable_rf = nullptr;
+  LatchEnableState state = LatchEnableState::open;
   LibertyCell *cell = network_->libertyCell(inst);
   if (cell) {
     const TimingArcSet *d_q_set = d_q_edge->timingArcSet();
@@ -543,9 +467,7 @@ Latches::latchDtoQEnable(const Edge *d_q_edge,
       Pin *enable_pin = network_->findPin(inst, enable_port);
       if (enable_pin) {
         enable_vertex = graph_->pinLoadVertex(enable_pin);
-        if (sdc->isDisabledConstraint(enable_pin))
-          state = LatchEnableState::open;
-        else {
+        if (!sdc->isDisabledConstraint(enable_pin)) {
           // See if constant values in the latch enable expression force
           // it to be continuously open or closed.
           LogicValue enable_value = enable_func
@@ -568,6 +490,7 @@ Latches::latchDtoQEnable(const Edge *d_q_edge,
       }
     }
   }
+  return {enable_vertex, enable_rf, state};
 }
 
 LatchEnableState
@@ -577,11 +500,7 @@ Latches::latchDtoQState(const Edge *edge,
   const Vertex *from_vertex = edge->from(graph_);
   const Pin *from_pin = from_vertex->pin();
   const Instance *inst = network_->instance(from_pin);
-  Vertex *enable_vertex;
-  const RiseFall *enable_rf;
-  LatchEnableState state;
-  latchDtoQEnable(edge, inst, mode, enable_vertex, enable_rf, state);
-  return state;
+  return latchDtoQEnable(edge, inst, mode).state;
 }
 
 // Latch D->Q arc looks combinational when the enable pin is disabled

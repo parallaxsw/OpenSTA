@@ -847,32 +847,15 @@ Sim::setIsDisabledCond(Edge *edge,
   }
 }
 
-bool
+FuncExpr *
 Sim::isDisabledCond(Edge *edge,
                     const Instance *inst)
 {
-  bool is_disabled;
-  FuncExpr *disable_cond;
-  isDisabledCond(edge, inst, is_disabled, disable_cond);
-  return is_disabled;
-}
-
-void
-Sim::isDisabledCond(Edge *edge,
-                    const Instance *inst,
-                    // Return values.
-                    bool &is_disabled,
-                    FuncExpr *&disable_cond)
-{
-  is_disabled = false;
   TimingArcSet *arc_set = edge->timingArcSet();
   LibertyPort *from_port = arc_set->from();
   FuncExpr *cond = arc_set->cond();
-  if (cond) {
-    LogicValue cond_value = evalExpr(cond, inst);
-    disable_cond = cond;
-    is_disabled = (cond_value == LogicValue::zero);
-  }
+  if (cond)
+    return evalExpr(cond, inst) == LogicValue::zero ? cond : nullptr;
   else if (from_port) {
     // Unconditional "default" arc set is disabled if another
     // conditional arc from/to the same pins is enabled (condition
@@ -883,13 +866,11 @@ Sim::isDisabledCond(Edge *edge,
       FuncExpr *cond = cond_set->cond();
       if (cond
           && evalExpr(cond, inst) == LogicValue::one
-          && arcEdgesMatch(arc_set, cond_set)) {
-        disable_cond = cond;
-        is_disabled = true;
-        break;
-      }
+          && arcEdgesMatch(arc_set, cond_set))
+        return cond;
     }
   }
+  return nullptr;
 }
 
 // asap7 ICG cells like ICGx1_ASAP7_75t_R have broken conditional timing arcs
@@ -906,26 +887,10 @@ arcEdgesMatch(const TimingArcSet *arc_set,
   return true;
 }
 
-bool
+FuncExpr *
 Sim::isDisabledMode(Edge *edge,
                     const Instance *inst)
 {
-  bool is_disabled;
-  FuncExpr *disable_cond;
-  isDisabledMode(edge, inst, is_disabled, disable_cond);
-  return is_disabled;
-}
-
-void
-Sim::isDisabledMode(Edge *edge,
-                    const Instance *inst,
-                    // Return values.
-                    bool &is_disabled,
-                    FuncExpr *&disable_cond)
-{
-  // Default values.
-  is_disabled = false;
-  disable_cond = nullptr;
   TimingArcSet *arc_set = edge->timingArcSet();
   const std::string &mode_name = arc_set->modeName();
   const std::string &mode_value = arc_set->modeValue();
@@ -936,27 +901,18 @@ Sim::isDisabledMode(Edge *edge,
       const ModeValueDef *value_def = mode_def->findValueDef(mode_value);
       if (value_def) {
         FuncExpr *cond = value_def->cond();
-        if (cond) {
-          LogicValue cond_value = evalExpr(cond, inst);
-          if (cond_value == LogicValue::zero) {
-            // For a mode value to be disabled by having a value of
-            // logic zero one mode value must logic one.
-            for (const auto &[name, value_def] : mode_def->values()) {
-              FuncExpr *cond1 = value_def.cond();
-              if (cond1) {
-                LogicValue cond_value1 = evalExpr(cond1, inst);
-                if (cond_value1 == LogicValue::one) {
-                  disable_cond = cond;
-                  is_disabled = true;
-                  break;
-                }
-              }
-            }
+        if (cond && evalExpr(cond, inst) == LogicValue::zero) {
+          // A false mode value disables the edge only if a mode value is true.
+          for (const auto &[name, value_def] : mode_def->values()) {
+            FuncExpr *cond1 = value_def.cond();
+            if (cond1 && evalExpr(cond1, inst) == LogicValue::one)
+              return cond;
           }
         }
       }
     }
   }
+  return nullptr;
 }
 
 ////////////////////////////////////////////////////////////////

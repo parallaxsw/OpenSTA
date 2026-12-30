@@ -24,6 +24,9 @@
 
 #include "DelayCalcBase.hh"
 
+#include <cmath>
+#include <utility>
+
 #include "Graph.hh"
 #include "GraphDelayCalc.hh"
 #include "Liberty.hh"
@@ -76,17 +79,12 @@ DelayCalcBase::finishDrvrPin()
 // For DSPF on an input port the elmore delay is used as the time
 // constant of an exponential waveform.  The delay to the logic
 // threshold and slew are computed for the exponential waveform.
-// Note that this uses the driver thresholds and relies on
-// thresholdAdjust to convert the delay and slew to the load's thresholds.
-void
+std::pair<double, double>
 DelayCalcBase::dspfWireDelaySlew(const Pin *load_pin,
                                  const RiseFall *rf,
                                  double drvr_slew,
-                                 float elmore,
-                                 double &wire_delay,
-                                 double &load_slew)
+                                 float elmore)
 {
-  
   LibertyLibrary *load_library = thresholdLibrary(load_pin);
   float vth = 0.5;
   float vl = 0.2;
@@ -98,17 +96,18 @@ DelayCalcBase::dspfWireDelaySlew(const Pin *load_pin,
     vh = load_library->slewUpperThreshold(rf);
     slew_derate = load_library->slewDerateFromLibrary();
   }
-  wire_delay = -elmore * std::log(1.0 - vth);
-  load_slew = drvr_slew + elmore * std::log((1.0 - vl) / (1.0 - vh)) / slew_derate;
-  load_slew = drvr_slew + elmore * std::log((1.0 - vl) / (1.0 - vh)) / slew_derate;
+  double wire_delay = -elmore * std::log(1.0 - vth);
+  double load_slew = drvr_slew
+    + elmore * std::log((1.0 - vl) / (1.0 - vh)) / slew_derate;
+  return {wire_delay, load_slew};
 }
 
-void
+std::pair<double, double>
 DelayCalcBase::thresholdAdjust(const Pin *load_pin,
                                const LibertyLibrary *drvr_library,
                                const RiseFall *rf,
-                               double &wire_delay,
-                               double &load_slew)
+                               double wire_delay,
+                               double load_slew)
 {
   LibertyLibrary *load_library = thresholdLibrary(load_pin);
   if (load_library
@@ -131,6 +130,7 @@ DelayCalcBase::thresholdAdjust(const Pin *load_pin,
     load_slew = load_slew * ((load_slew_delta / load_slew_derate)
                              / (drvr_slew_delta / drvr_slew_derate));
   }
+  return {wire_delay, load_slew};
 }
 
 LibertyLibrary *

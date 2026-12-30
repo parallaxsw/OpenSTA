@@ -26,6 +26,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
+#include <utility>
 
 #include "Debug.hh"
 #include "DmpDelayCalc.hh"
@@ -129,8 +131,7 @@ CcsCeffDelayCalc::gateDelay(const Pin *drvr_pin,
                  drvr_cell->name(),
                  drvr_rf_->shortName());
 
-      double gate_delay, drvr_slew;
-      gateDelaySlew(drvr_library, gate_delay, drvr_slew);
+      const auto [gate_delay, drvr_slew] = gateDelaySlew(drvr_library);
       debugPrint(debug_, "ccs_dcalc", 2, "gate_delay {} drvr_slew {}",
                  delayAsString(gate_delay, this), delayAsString(drvr_slew, this));
 
@@ -149,8 +150,8 @@ CcsCeffDelayCalc::gateDelay(const Pin *drvr_pin,
       dcalc_result.setDrvrSlew(drvr_slew2);
 
       for (const auto &[load_pin, load_idx] : load_pin_index_map) {
-        double wire_delay, load_slew;
-        loadDelaySlew(load_pin, drvr_library, drvr_slew, wire_delay, load_slew);
+        const auto [wire_delay, load_slew] = loadDelaySlew(load_pin, drvr_library,
+                                                           drvr_slew);
         dcalc_result.setWireDelay(load_idx, wire_delay);
         dcalc_result.setLoadSlew(load_idx, load_slew);
       }
@@ -161,17 +162,16 @@ CcsCeffDelayCalc::gateDelay(const Pin *drvr_pin,
                                  load_pin_index_map, scene, min_max);
 }
 
-void
-CcsCeffDelayCalc::gateDelaySlew(const LibertyLibrary *drvr_library,
-                                // Return values.
-                                double &gate_delay,
-                                double &drvr_slew)
-{    
+// Returns {delay, slew}.
+std::pair<double, double>
+CcsCeffDelayCalc::gateDelaySlew(const LibertyLibrary *drvr_library)
+{
   initRegions(drvr_library, drvr_rf_);
   findCsmWaveform();
   ref_time_ = output_waveforms_->referenceTime(in_slew_);
-  gate_delay = region_times_[region_vth_idx_] - ref_time_;
-  drvr_slew = std::abs(region_times_[region_vh_idx_] - region_times_[region_vl_idx_]);
+  double gate_delay = region_times_[region_vth_idx_] - ref_time_;
+  double drvr_slew
+    = std::abs(region_times_[region_vh_idx_] - region_times_[region_vl_idx_]);
   debugPrint(debug_, "ccs_dcalc", 2,
              "gate_delay {} drvr_slew {} (initial)",
              delayAsString(gate_delay, this),
@@ -198,9 +198,8 @@ CcsCeffDelayCalc::gateDelaySlew(const LibertyLibrary *drvr_library,
       // Note that eqn 8 in the ref'd paper does not properly account
       // for the charge on c1 from previous segments so it does not
       // work well.
-      double c1_v1, c1_v2, ignore;
-      vLoad(t1, rpi_ * c1_, c1_v1, ignore);
-      vLoad(t2, rpi_ * c1_, c1_v2, ignore);
+      double c1_v1 = vLoad(t1, rpi_ * c1_).first;
+      double c1_v2 = vLoad(t2, rpi_ * c1_).first;
       double q1 = seg_v1 * c2_ + c1_v1 * c1_;
       double q2 = seg_v2 * c2_ + c1_v2 * c1_;
       double ceff = (q2 - q1) / (seg_v2 - seg_v1);
@@ -219,6 +218,7 @@ CcsCeffDelayCalc::gateDelaySlew(const LibertyLibrary *drvr_library,
       break;
     prev_drvr_slew = drvr_slew;
   }
+  return {gate_delay, drvr_slew};
 }
 
 void
@@ -336,42 +336,37 @@ CcsCeffDelayCalc::findCsmWaveform()
 
 ////////////////////////////////////////////////////////////////
 
-void
+// Returns {wire_delay, load_slew}.
+std::pair<double, double>
 CcsCeffDelayCalc::loadDelaySlew(const Pin *load_pin,
                                 const LibertyLibrary *drvr_library,
-                                double drvr_slew,
-                                // Return values.
-                                double &wire_delay,
-                                double &load_slew)
+                                double drvr_slew)
 {
-  wire_delay = 0.0;
-  load_slew = drvr_slew;
-
   bool elmore_exists = false;
   float elmore = 0.0;
   if (parasitic_ && parasitics_->isPiElmore(parasitic_))
     parasitics_->findElmore(parasitic_, load_pin, elmore, elmore_exists);
 
-  if (elmore_exists &&
-      (elmore == 0.0
-       // Elmore delay is small compared to driver slew.
-       || elmore < drvr_slew * 1e-3)) {
+  double wire_delay;
+  double load_slew;
+  if (elmore_exists
+      && (elmore == 0.0
+          // Elmore delay is small compared to driver slew.
+          || elmore < drvr_slew * 1e-3)) {
     wire_delay = elmore;
     load_slew = drvr_slew;
   }
   else
-    loadDelaySlew(load_pin, drvr_slew, elmore, wire_delay, load_slew);
+    std::tie(wire_delay, load_slew) = loadDelaySlew(load_pin, drvr_slew, elmore);
 
-  thresholdAdjust(load_pin, drvr_library, drvr_rf_, wire_delay, load_slew);
+  return thresholdAdjust(load_pin, drvr_library, drvr_rf_, wire_delay, load_slew);
 }
 
-void
+// Returns {wire_delay, load_slew}.
+std::pair<double, double>
 CcsCeffDelayCalc::loadDelaySlew(const Pin *load_pin,
-                                double &drvr_slew,
-                                float elmore,
-                                // Return values.
-                                double &delay,
-                                double &slew)
+                                double drvr_slew,
+                                float elmore)
 {
   for (size_t i = 0; i <= region_count_; i++) {
     region_ramp_times_[i] = region_times_[i];
@@ -384,6 +379,8 @@ CcsCeffDelayCalc::loadDelaySlew(const Pin *load_pin,
   double t_vl = findVlTime(vl_, elmore);
   double t_vth = findVlTime(vth_, elmore);
   double t_vh = findVlTime(vh_, elmore);
+  double delay;
+  double slew;
   if (!vl_fail_) {
     delay = t_vth - region_times_[region_vth_idx_];
     slew = t_vh - t_vl;
@@ -396,60 +393,45 @@ CcsCeffDelayCalc::loadDelaySlew(const Pin *load_pin,
   debugPrint(debug_, "ccs_dcalc", 2, "load {} delay {} slew {}",
              network_->pathName(load_pin), delayAsString(delay, this),
              delayAsString(slew, this));
+  return {delay, slew};
 }
 
 // Elmore (one pole) response to ramp with slope slew.
-static void
+// Returns {v, dv_dt}: the voltage and its time derivative.
+static std::pair<double, double>
 rampElmoreV(double t,
             double slew,
-            double elmore,
-            // Return values.
-            double &v,
-            double &dv_dt)
+            double elmore)
 {
   double exp_t = 1.0 - expApprox(-t / elmore);
-  v = slew * (t - elmore * exp_t);
-  // First derivative of loadVl dv/dt.
-  dv_dt = slew * exp_t;
+  double v = slew * (t - elmore * exp_t);
+  double dv_dt = slew * exp_t;
+  return {v, dv_dt};
 }
 
 // Elmore (one pole) response to 2 segment ramps [0, vth] slew1, [vth, vdd] slew2.
-void
+std::pair<double, double>
 CcsCeffDelayCalc::vLoad(double t,
-                        double elmore,
-                        // Return values.
-                        double &vl,
-                        double &dvl_dt)
+                        double elmore)
 {
-  vl = 0.0;
-  dvl_dt = 0.0;
+  double vl = 0.0;
+  double dvl_dt = 0.0;
   for (size_t i = 0; i < region_count_; i++) {
     double t_begin = region_ramp_times_[i];
     double t_end = region_ramp_times_[i + 1];
     double ramp_slope = region_ramp_slopes_[i];
     if (t >= t_begin) {
-      double v, dv_dt;
-      rampElmoreV(t - t_begin, ramp_slope, elmore, v, dv_dt);
+      const auto [v, dv_dt] = rampElmoreV(t - t_begin, ramp_slope, elmore);
       vl += v;
       dvl_dt += dv_dt;
     }
     if (t > t_end) {
-      double v, dv_dt;
-      rampElmoreV(t - t_end, ramp_slope, elmore, v, dv_dt);
+      const auto [v, dv_dt] = rampElmoreV(t - t_end, ramp_slope, elmore);
       vl -= v;
       dvl_dt -= dv_dt;
     }
   }
-}
-
-// for debugging
-double
-CcsCeffDelayCalc::vLoad(double t,
-                        double elmore)
-{
-  double vl1, dvl_dt;
-  vLoad(t, elmore, vl1, dvl_dt);
-  return vl1;
+  return {vl, dvl_dt};
 }
 
 double
@@ -460,7 +442,7 @@ CcsCeffDelayCalc::findVlTime(double v,
   double t_final = region_ramp_times_[region_count_];
   auto [time, failed] =
     findRoot([&](double t, double &y, double &dy) {
-      vLoad(t, elmore, y, dy);
+      std::tie(y, dy) = vLoad(t, elmore);
       y -= v;
     },
       t_init, t_final + elmore * 3.0, .001, 20);
@@ -550,9 +532,7 @@ CcsCeffDelayCalc::loadWaveform(const Pin *load_pin)
       double v = 0.0;
       for (double t = 0; v < v_final; t += dt) {
         load_times->push_back(t);
-
-        double ignore;
-        vLoad(t, elmore, v, ignore);
+        v = vLoad(t, elmore).first;
         double v1 = (drvr_rf_ == RiseFall::rise()) ? v : vdd_ - v;
         load_volts->push_back(v1);
       }

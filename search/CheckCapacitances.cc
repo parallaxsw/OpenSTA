@@ -158,11 +158,8 @@ CheckCapacitances::findLimit(const Pin *pin,
     InputDrive *drive = sdc->findInputDrive(port);
     if (drive) {
       for (auto rf : RiseFall::range()) {
-        const LibertyCell *cell;
-        const LibertyPort *from_port;
-        const DriveCellSlews *from_slews;
-        const LibertyPort *to_port;
-        drive->driveCell(rf, min_max, cell, from_port, from_slews, to_port);
+        const InputDriveCell *drive_cell = drive->driveCell(rf, min_max);
+        const LibertyPort *to_port = drive_cell ? drive_cell->toPort() : nullptr;
         if (to_port) {
           const LibertyPort *scene_port = to_port->scenePort(scene, min_max);
           scene_port->capacitanceLimit(min_max, limit1, exists1);

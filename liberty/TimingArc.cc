@@ -328,15 +328,11 @@ TimingArcSet::setIsCondDefault(bool is_default)
   is_cond_default_ = is_default;
 }
 
-void
-TimingArcSet::arcsFrom(const RiseFall *from_rf,
-                       // Return values.
-                       TimingArc *&arc1,
-                       TimingArc *&arc2) const
+std::pair<TimingArc*, TimingArc*>
+TimingArcSet::arcsFrom(const RiseFall *from_rf) const
 {
   int rf_index = from_rf->index();
-  arc1 = from_arc1_[rf_index];
-  arc2 = from_arc2_[rf_index];
+  return {from_arc1_[rf_index], from_arc2_[rf_index]};
 }
 
 TimingArc *

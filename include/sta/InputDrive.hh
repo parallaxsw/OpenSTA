@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include "LibertyClass.hh"
 #include "MinMax.hh"
 #include "NetworkClass.hh"
@@ -49,10 +51,9 @@ public:
   void setDriveResistance(const RiseFallBoth *rf,
                           const MinMaxAll *min_max,
                           float res);
-  void driveResistance(const RiseFall *rf,
-                       const MinMax *min_max,
-                       float &res,
-                       bool &exists) const;
+  std::optional<float>
+  driveResistance(const RiseFall *rf,
+                  const MinMax *min_max) const;
   bool hasDriveResistance(const RiseFall *rf,
                           const MinMax *min_max) const;
   bool driveResistanceMinMaxEqual(const RiseFall *rf) const;
@@ -63,24 +64,17 @@ public:
                     const LibertyPort *to_port,
                     const RiseFallBoth *rf,
                     const MinMaxAll *min_max);
-  void driveCell(const RiseFall *rf,
-                 const MinMax *min_max,
-                 // Return values.
-                 const LibertyCell *&cell,
-                 const LibertyPort *&from_port,
-                 const DriveCellSlews *&from_slews,
-                 const LibertyPort *&to_port) const;
-  InputDriveCell *driveCell(const RiseFall *rf,
-                            const MinMax *min_max) const;
+  InputDriveCell *
+  driveCell(const RiseFall *rf,
+            const MinMax *min_max) const;
   bool hasDriveCell(const RiseFall *rf,
                     const MinMax *min_max) const;
   bool hasDriveCell() const;
   // True if rise/fall/min/max drive cells are equal.
   bool driveCellsEqual() const;
-  void slew(const RiseFall *rf,
-            const MinMax *min_max,
-            float &slew,
-            bool &exists) const;
+  std::optional<float>
+  slew(const RiseFall *rf,
+       const MinMax *min_max) const;
   const RiseFallMinMax *slews() const { return &slews_; }
 
 private:

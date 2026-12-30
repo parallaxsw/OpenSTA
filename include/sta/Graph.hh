@@ -27,6 +27,9 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <vector>
+#include <utility>
 
 #include "Delay.hh"
 #include "GraphClass.hh"
@@ -47,7 +50,6 @@ using VertexTable = ObjectTable<Vertex>;
 using EdgeTable = ObjectTable<Edge>;
 using PinVertexMap = std::map<const Pin*, Vertex*>;
 using VertexEdgeIterator = Iterator<Edge*>;
-using PeriodCheckAnnotations = std::map<const Pin*, float*, PinIdLess>;
 using EdgeId = ObjectId;
 
 static constexpr EdgeId edge_id_null = object_id_null;
@@ -70,15 +72,18 @@ public:
   // Bidirect pins have two vertices.
   Vertex *vertex(VertexId vertex_id) const;
   VertexId id(const Vertex *vertex) const;
-  void makePinVertices(Pin *pin);
-  void makePinVertices(Pin *pin,
-                       Vertex *&vertex,
-                       Vertex *&bidir_drvr_vertex);
-  // Both vertices for bidirects.
-  void pinVertices(const Pin *pin,
-                   // Return values.
-                   Vertex *&vertex,
-                   Vertex *&bidirect_drvr_vertex) const;
+  // Returns the new {pin_vertex, bidir_drvr_vertex}, with nullptr for absent vertices.
+  std::pair<Vertex*, Vertex*>
+  makePinVertices(Pin *pin);
+  // Returns {pin_vertex, bidir_drvr_vertex}, with nullptr for absent vertices.
+  // For bidirectional pins, pin_vertex is the load vertex.
+  std::pair<Vertex*, Vertex*>
+  vertices(const Pin *pin) const;
+  // Compatibility wrapper for callers using output parameters.
+  void
+  pinVertices(const Pin *pin,
+              Vertex *&vertex,
+              Vertex *&bidirect_drvr_vertex) const;
   // Apply func to pin vertices.
   void verticesApply(const Pin *pin,
                      const std::function<void(Vertex*)> &func) const;
@@ -130,14 +135,12 @@ public:
   void makeWireEdgesThruPin(const Pin *hpin);
   void makeWireEdgesFromPin(const Pin *drvr_pin);
   void deleteEdge(Edge *edge);
-  // Find the edge and timing arc on a gate between in_pin and drvr_pin.
-  void gateEdgeArc(const Pin *in_pin,
-                   const RiseFall *in_rf,
-                   const Pin *drvr_pin,
-                   const RiseFall *drvr_rf,
-                   // Return values.
-                   Edge *&edge,
-                   const TimingArc *&arc) const;
+  // Returns {edge, arc} on a gate, or {nullptr, nullptr} when no arc matches.
+  std::pair<Edge*, const TimingArc*>
+  gateEdgeArc(const Pin *in_pin,
+              const RiseFall *in_rf,
+              const Pin *drvr_pin,
+              const RiseFall *drvr_rf) const;
 
   ArcDelay arcDelay(const Edge *edge,
                     const TimingArc *arc,
@@ -170,25 +173,18 @@ public:
                              DcalcAPIndex ap_index,
                              bool annotated);
 
-  void minPulseWidthArc(Vertex *vertex,
-                        const RiseFall *hi_low,
-                        // Return values.
-                        Edge *&edge,
-                        TimingArc *&arc);
-  void minPeriodArc(Vertex *vertex,
-                    const RiseFall *rf,
-                    // Return values.
-                    Edge *&edge,
-                    TimingArc *&arc);
-  // Sdf period check annotation.
-  void periodCheckAnnotation(const Pin *pin,
-                             DcalcAPIndex ap_index,
-                             // Return values.
-                             float &period,
-                             bool &exists);
-  void setPeriodCheckAnnotation(const Pin *pin,
-                                DcalcAPIndex ap_index,
-                                float period);
+  std::pair<Edge*, TimingArc*>
+  minPulseWidthArc(Vertex *vertex,
+                   const RiseFall *hi_low);
+
+  // SDF overrides for the Liberty pin min_period attribute, not timing arcs.
+  std::optional<float>
+  pinPeriodAnnotation(const Pin *pin,
+                      DcalcAPIndex ap_index) const;
+  void
+  setPinPeriodAnnotation(const Pin *pin,
+                         DcalcAPIndex ap_index,
+                         float period);
 
   // Remove all delay and slew annotations.
   void removeDelaySlewAnnotations();
@@ -213,7 +209,6 @@ protected:
   void makePortInstanceEdges(const Instance *inst,
                              LibertyCell *cell,
                              LibertyPort *from_to_port);
-  void removePeriodCheckAnnotations();
   void makeVertexSlews(Vertex *vertex);
   void deleteInEdge(Vertex *vertex,
                     Edge *edge);
@@ -231,8 +226,8 @@ protected:
   //  driver/source (top level input, instance pin output) vertex
   //  in pin_bidirect_drvr_vertex_map
   PinVertexMap pin_bidirect_drvr_vertex_map_;
-  // Sdf period check annotations.
-  PeriodCheckAnnotations period_check_annotations_;
+  std::map<const Pin*, std::vector<std::optional<float>>, PinIdLess>
+    pin_period_annotations_;
   // Register/latch clock vertices to search from.
   VertexSet reg_clk_vertices_;
   DcalcAPIndex ap_count_;
@@ -441,6 +436,9 @@ protected:
   unsigned object_idx_:VertexTable::idx_bits;
 
 private:
+  void
+  clearArcDelayAnnotations();
+
   friend class Graph;
   friend class GraphDelays1;
   friend class GraphSlewsDelays1;

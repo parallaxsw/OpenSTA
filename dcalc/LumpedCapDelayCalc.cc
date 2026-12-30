@@ -175,9 +175,8 @@ LumpedCapDelayCalc::makeResult(const LibertyLibrary *drvr_library,
 
   double drvr_slew1 = delayAsFloat(drvr_slew);
   for (const auto [load_pin, load_idx] : load_pin_index_map) {
-    double wire_delay = 0.0;
-    double load_slew = drvr_slew1;
-    thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+    const auto [wire_delay, load_slew] = thresholdAdjust(load_pin, drvr_library,
+                                                         rf, 0.0, drvr_slew1);
     dcalc_result.setWireDelay(load_idx, wire_delay);
     dcalc_result.setLoadSlew(load_idx, load_slew);
   }

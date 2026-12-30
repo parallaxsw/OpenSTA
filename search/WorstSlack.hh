@@ -25,6 +25,7 @@
 #pragma once
 
 #include <mutex>
+#include <utility>
 #include <vector>
 
 #include "Delay.hh"
@@ -45,15 +46,11 @@ class WorstSlacks
 {
 public:
   WorstSlacks(StaState *sta);
-  void worstSlack(const MinMax *min_max,
-                  // Return values.
-                  Slack &worst_slack,
-                  Vertex *&worst_vertex);
-  void worstSlack(const Scene *scene,
-                  const MinMax *min_max,
-                  // Return values.
-                  Slack &worst_slack,
-                  Vertex *&worst_vertex);
+  std::pair<Slack, Vertex*>
+  worstSlack(const MinMax *min_max);
+  std::pair<Slack, Vertex*>
+  worstSlack(const Scene *scene,
+             const MinMax *min_max);
   void updateWorstSlacks(Vertex *vertex,
                          SlackSeq &slacks);
   void worstSlackNotifyBefore(Vertex *vertex);
@@ -82,10 +79,8 @@ public:
   WorstSlack(StaState *sta);
   ~WorstSlack() override;
   WorstSlack(const WorstSlack &);
-  void worstSlack(PathAPIndex path_ap_index,
-                  // Return values.
-                  Slack &worst_slack,
-                  Vertex *&worst_vertex);
+  std::pair<Slack, Vertex*>
+  worstSlack(PathAPIndex path_ap_index);
   void updateWorstSlack(Vertex *vertex,
                         SlackSeq &slacks,
                         PathAPIndex path_ap_index);

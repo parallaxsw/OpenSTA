@@ -30,6 +30,7 @@
 #include <array>
 #include <limits>
 #include <map>
+#include <utility>
 #include <vector>
 
 #include "ArcDcalcWaveforms.hh"
@@ -120,10 +121,11 @@ public:
   Waveform watchWaveform(const Pin *pin) override;
 
 protected:
-  void delaySlewPocv(ArcDcalcArg &dcalc_arg,
-                     size_t drvr_idx,
-                     ArcDelay &gate_delay,
-                     Slew &drvr_slew);
+  std::pair<ArcDelay, Slew>
+  delaySlewPocv(const ArcDcalcArg &dcalc_arg,
+                size_t drvr_idx,
+                ArcDelay gate_delay,
+                Slew drvr_slew);
   ArcDcalcResultSeq tableDcalcResults();
   void simulate();
   void simulate1(const MatrixSd &G,

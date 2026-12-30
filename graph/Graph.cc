@@ -24,6 +24,8 @@
 
 #include "Graph.hh"
 
+#include <utility>
+
 #include "ContainerHelpers.hh"
 #include "Debug.hh"
 #include "FuncExpr.hh"
@@ -76,7 +78,7 @@ pinsHaveAssignedDelay(const Pin *from_pin,
 Graph::Graph(StaState *sta,
              DcalcAPIndex ap_count) :
   StaState(sta),
-  period_check_annotations_(network_),
+  pin_period_annotations_(network_),
   reg_clk_vertices_(graph_),
   ap_count_(ap_count)
 {
@@ -90,7 +92,6 @@ Graph::~Graph()
   delete edges_;
   vertices_->clear();
   delete vertices_;
-  removePeriodCheckAnnotations();
 }
 
 void
@@ -214,10 +215,8 @@ Graph::makePortInstanceEdges(const Instance *inst,
       Pin *from_pin = network_->findPin(inst, from_port);
       Pin *to_pin = network_->findPin(inst, to_port);
       if (from_pin && to_pin) {
-        Vertex *from_vertex, *from_bidirect_drvr_vertex;
-        Vertex *to_vertex, *to_bidirect_drvr_vertex;
-        pinVertices(from_pin, from_vertex, from_bidirect_drvr_vertex);
-        pinVertices(to_pin, to_vertex, to_bidirect_drvr_vertex);
+        const auto [from_vertex, from_bidirect_drvr_vertex] = vertices(from_pin);
+        const auto [to_vertex, to_bidirect_drvr_vertex] = vertices(to_pin);
         // From pin and/or to pin can be bidirect.
         //  For combinational arcs edge is to driver.
         //  For timing checks edge is to load.
@@ -226,7 +225,9 @@ Graph::makePortInstanceEdges(const Instance *inst,
         if (from_vertex) {
           const TimingRole *role = arc_set->role();
           bool check_between = role->isTimingCheckBetween();
-          if (to_bidirect_drvr_vertex && !check_between)
+          bool period_self_check =
+            role == TimingRole::period() && from_vertex == to_vertex;
+          if (to_bidirect_drvr_vertex && !check_between && !period_self_check)
             makeEdge(from_vertex, to_bidirect_drvr_vertex, arc_set);
           else if (to_vertex) {
             makeEdge(from_vertex, to_vertex, arc_set);
@@ -236,7 +237,7 @@ Graph::makePortInstanceEdges(const Instance *inst,
             if (role->isTimingCheck())
               from_vertex->setIsCheckClk(true);
           }
-          if (from_bidirect_drvr_vertex && to_vertex) {
+          if (from_bidirect_drvr_vertex && to_vertex && !period_self_check) {
             // Internal path from bidirect output back into the
             // instance.
             Edge *edge = makeEdge(from_bidirect_drvr_vertex, to_vertex,
@@ -261,8 +262,7 @@ Graph::makeWireEdges()
       makeWireEdgesFromPin(pin, visited_drvrs);
     if (network_->isTopLevelPort(pin)
         && network_->direction(pin)->isBidirect()) {
-      Vertex *bidir_load, *bidir_drvr;
-      pinVertices(pin, bidir_load, bidir_drvr);
+      const auto [bidir_load, bidir_drvr] = vertices(pin);
       Edge *edge = makeEdge(bidir_load, bidir_drvr,
                             TimingArcSet::wireTimingArcSet());
       edge->setIsBidirectPortPath(true);
@@ -427,8 +427,7 @@ Graph::makeWireEdge(const Pin *from_pin,
                     const Pin *to_pin)
 {
   TimingArcSet *arc_set = TimingArcSet::wireTimingArcSet();
-  Vertex *from_vertex, *from_bidirect_drvr_vertex;
-  pinVertices(from_pin, from_vertex, from_bidirect_drvr_vertex);
+  const auto [from_vertex, from_bidirect_drvr_vertex] = vertices(from_pin);
   Vertex *to_vertex = pinLoadVertex(to_pin);
   if (from_vertex && to_vertex) {
     // From and/or to can be bidirect, but edge is always from driver to load.
@@ -453,20 +452,11 @@ Graph::id(const Vertex *vertex) const
   return vertices_->objectId(vertex);
 }
 
-void
+std::pair<Vertex*, Vertex*>
 Graph::makePinVertices(Pin *pin)
 {
-  Vertex *vertex, *bidir_drvr_vertex;
-  makePinVertices(pin, vertex, bidir_drvr_vertex);
-}
-
-void
-Graph::makePinVertices(Pin *pin,
-                       Vertex *&vertex,
-                       Vertex *&bidir_drvr_vertex)
-{
-  vertex = nullptr;
-  bidir_drvr_vertex = nullptr;
+  Vertex *vertex = nullptr;
+  Vertex *bidir_drvr_vertex = nullptr;
   const PortDirection *dir = network_->direction(pin);
   if (!dir->isPowerGround()) {
     bool is_reg_clk = network_->isRegClkPin(pin);
@@ -477,6 +467,7 @@ Graph::makePinVertices(Pin *pin,
       pin_bidirect_drvr_vertex_map_[pin] = bidir_drvr_vertex;
     }
   }
+  return {vertex, bidir_drvr_vertex};
 }
 
 Vertex *
@@ -494,17 +485,24 @@ Graph::makeVertex(Pin *pin,
   return vertex;
 }
 
+std::pair<Vertex*, Vertex*>
+Graph::vertices(const Pin *pin) const
+{
+  Vertex *pin_vertex = vertex(network_->vertexId(pin));
+  Vertex *bidir_drvr_vertex = nullptr;
+  if (network_->direction(pin)->isBidirect())
+    bidir_drvr_vertex = findKey(pin_bidirect_drvr_vertex_map_, pin);
+  return {pin_vertex, bidir_drvr_vertex};
+}
+
 void
 Graph::pinVertices(const Pin *pin,
-                   // Return values.
                    Vertex *&vertex,
-                   Vertex *&bidirect_drvr_vertex)  const
+                   Vertex *&bidirect_drvr_vertex) const
 {
-  vertex = Graph::vertex(network_->vertexId(pin));
-  if (network_->direction(pin)->isBidirect())
-    bidirect_drvr_vertex = findKey(pin_bidirect_drvr_vertex_map_, pin);
-  else
-    bidirect_drvr_vertex = nullptr;
+  const auto [pin_vertex, bidir_drvr_vertex] = vertices(pin);
+  vertex = pin_vertex;
+  bidirect_drvr_vertex = bidir_drvr_vertex;
 }
 
 void
@@ -546,8 +544,10 @@ Graph::deleteVertex(Vertex *vertex)
   if (vertex->isBidirectDriver())
     pin_bidirect_drvr_vertex_map_.erase(pin_bidirect_drvr_vertex_map_
                                         .find(pin));
-  else
+  else {
+    pin_period_annotations_.erase(pin);
     network_->setVertexId(pin, vertex_id_null);
+  }
   // Delete edges to vertex.
   EdgeId edge_id, next_id;
   for (edge_id = vertex->in_edges_; edge_id; edge_id = next_id) {
@@ -606,35 +606,28 @@ Graph::deleteOutEdge(Vertex *vertex,
     Graph::edge(next)->vertex_out_prev_ = prev;
 }
 
-void
+std::pair<Edge*, const TimingArc*>
 Graph::gateEdgeArc(const Pin *in_pin,
                    const RiseFall *in_rf,
                    const Pin *drvr_pin,
-                   const RiseFall *drvr_rf,
-                   // Return values.
-                   Edge *&edge,
-                   const TimingArc *&arc) const
+                   const RiseFall *drvr_rf) const
 {
   Vertex *in_vertex = pinLoadVertex(in_pin);
   Vertex *drvr_vertex = pinDrvrVertex(drvr_pin);
   // Iterate over load drivers to avoid driver fanout^2.
   VertexInEdgeIterator edge_iter(drvr_vertex, this);
   while (edge_iter.hasNext()) {
-    Edge *edge1 = edge_iter.next();
-    if (edge1->from(this) == in_vertex) {
-      TimingArcSet *arc_set = edge1->timingArcSet();
-      for (TimingArc *arc1 : arc_set->arcs()) {
-        if (arc1->fromEdge()->asRiseFall() == in_rf
-            && arc1->toEdge()->asRiseFall() == drvr_rf) {
-          edge = edge1;
-          arc = arc1;
-          return;
-        }
+    Edge *edge = edge_iter.next();
+    if (edge->from(this) == in_vertex) {
+      TimingArcSet *arc_set = edge->timingArcSet();
+      for (const TimingArc *arc : arc_set->arcs()) {
+        if (arc->fromEdge()->asRiseFall() == in_rf
+            && arc->toEdge()->asRiseFall() == drvr_rf)
+          return {edge, arc};
       }
     }
   }
-  edge = nullptr;
-  arc = nullptr;
+  return {nullptr, nullptr};
 }
 
 ////////////////////////////////////////////////////////////////
@@ -924,7 +917,7 @@ Graph::delayCountChanged()
 {
   ap_count_ = dcalcAnalysisPtCount();
   // Discard any existing delays.
-  removePeriodCheckAnnotations();
+  pin_period_annotations_.clear();
   initSlews();
 }
 
@@ -981,100 +974,48 @@ Graph::initArcDelays(Edge *edge)
 
 ////////////////////////////////////////////////////////////////
 
-void
+// High = rise, low = fall.
+std::pair<Edge*, TimingArc*>
 Graph::minPulseWidthArc(Vertex *vertex,
-                        // high = rise, low = fall
-                        const RiseFall *hi_low,
-                        // Return values.
-                        Edge *&edge,
-                        TimingArc *&arc)
+                        const RiseFall *hi_low)
 {
   VertexOutEdgeIterator edge_iter(vertex, this);
   while (edge_iter.hasNext()) {
-    edge = edge_iter.next();
+    Edge *edge = edge_iter.next();
     TimingArcSet *arc_set = edge->timingArcSet();
     if (arc_set->role() == TimingRole::width()) {
-      for (TimingArc *arc1 : arc_set->arcs()) {
-        if (arc1->fromEdge()->asRiseFall() == hi_low) {
-          arc = arc1;
-          return;
-        }
+      for (TimingArc *arc : arc_set->arcs()) {
+        if (arc->fromEdge()->asRiseFall() == hi_low)
+          return {edge, arc};
       }
     }
   }
-  edge = nullptr;
-  arc = nullptr;
+  return {nullptr, nullptr};
+}
+
+std::optional<float>
+Graph::pinPeriodAnnotation(const Pin *pin,
+                           DcalcAPIndex ap_index) const
+{
+  auto iter = pin_period_annotations_.find(pin);
+  if (iter != pin_period_annotations_.end())
+    return iter->second[ap_index];
+  return std::nullopt;
 }
 
 void
-Graph::minPeriodArc(Vertex *vertex,
-                    const RiseFall *rf,
-                    // Return values.
-                    Edge *&edge,
-                    TimingArc *&arc)
+Graph::setPinPeriodAnnotation(const Pin *pin,
+                              DcalcAPIndex ap_index,
+                              float period)
 {
-  VertexOutEdgeIterator edge_iter(vertex, this);
-  while (edge_iter.hasNext()) {
-    edge = edge_iter.next();
-    TimingArcSet *arc_set = edge->timingArcSet();
-    if (arc_set->role() == TimingRole::period()) {
-      for (TimingArc *arc1 : arc_set->arcs()) {
-        if (arc1->fromEdge()->asRiseFall() == rf) {
-          arc = arc1;
-          return;
-        }
-      }
-    }
-  }
-  edge = nullptr;
-  arc = nullptr;
-}
-
-////////////////////////////////////////////////////////////////
-
-void
-Graph::periodCheckAnnotation(const Pin *pin,
-                             DcalcAPIndex ap_index,
-                             // Return values.
-                             float &period,
-                             bool &exists)
-{
-  exists = false;
-  float *periods = findKey(period_check_annotations_, pin);
-  if (periods) {
-    period = periods[ap_index];
-    if (period >= 0.0)
-      exists = true;
-  }
-}
-
-void
-Graph::setPeriodCheckAnnotation(const Pin *pin,
-                                DcalcAPIndex ap_index,
-                                float period)
-{
-  float *periods = findKey(period_check_annotations_, pin);
-  if (periods == nullptr) {
-    periods = new float[ap_count_];
-    // Use negative (illegal) period values to indicate unannotated checks.
-    for (int i = 0; i < ap_count_; i++)
-      periods[i] = -1;
-    period_check_annotations_[pin] = periods;
-  }
-  periods[ap_index] = period;
-}
-
-void
-Graph::removePeriodCheckAnnotations()
-{
-  for (auto& [pin, periods] : period_check_annotations_)
-    delete [] periods;
-  period_check_annotations_.clear();
+  auto iter = pin_period_annotations_.try_emplace(pin, ap_count_).first;
+  iter->second[ap_index] = period;
 }
 
 void
 Graph::removeDelaySlewAnnotations()
 {
+  pin_period_annotations_.clear();
   VertexIterator vertex_iter(graph_);
   while (vertex_iter.hasNext()) {
     Vertex *vertex = vertex_iter.next();
@@ -1085,7 +1026,6 @@ Graph::removeDelaySlewAnnotations()
     }
     vertex->removeSlewAnnotated();
   }
-  removePeriodCheckAnnotations();
 }
 
 ////////////////////////////////////////////////////////////////
@@ -1385,10 +1325,7 @@ Edge::clear()
 {
   delete [] arc_delays_;
   arc_delays_ = nullptr;
-  if (!arc_delay_annotated_is_bits_)
-    delete arc_delay_annotated_.seq_;
-  arc_delay_annotated_is_bits_ = true;
-  arc_delay_annotated_.seq_ = nullptr;
+  clearArcDelayAnnotations();
 }
 
 void
@@ -1423,7 +1360,11 @@ Edge::setTimingArcSet(TimingArcSet *set)
 void
 Edge::setArcDelays(float *delays)
 {
-  delete [] arc_delays_;
+  if (arc_delays_) {
+    delete [] arc_delays_;
+    // SDF values live in the old array; SDC assignments do not.
+    clearArcDelayAnnotations();
+  }
   arc_delays_ = delays;
 }
 
@@ -1471,14 +1412,18 @@ Edge::setDelayAnnotated(bool annotated)
 void
 Edge::removeDelayAnnotated()
 {
-  delay_annotation_is_incremental_ = false;
   delay_annotated_ = false;
-  if (arc_delay_annotated_is_bits_)
-    arc_delay_annotated_.bits_ = 0;
-  else {
+  clearArcDelayAnnotations();
+}
+
+void
+Edge::clearArcDelayAnnotations()
+{
+  delay_annotation_is_incremental_ = false;
+  if (!arc_delay_annotated_is_bits_)
     delete arc_delay_annotated_.seq_;
-    arc_delay_annotated_.seq_ = nullptr;
-  }
+  arc_delay_annotated_is_bits_ = true;
+  arc_delay_annotated_.bits_ = 0;
 }
 
 void

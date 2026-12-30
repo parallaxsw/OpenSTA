@@ -697,11 +697,10 @@ is_pwr_gnd()
 Vertex **
 vertices()
 {
-  Vertex *vertex, *vertex_bidirect_drvr;
   static Vertex *vertices[3];
 
   Graph *graph = Sta::sta()->ensureGraph();
-  graph->pinVertices(self, vertex, vertex_bidirect_drvr);
+  const auto [vertex, vertex_bidirect_drvr] = graph->vertices(self);
   vertices[0] = vertex;
   vertices[1] = vertex_bidirect_drvr;
   vertices[2] = nullptr;

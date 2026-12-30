@@ -468,9 +468,9 @@ ArnoldiDelayCalc::gateDelaySlew(const LibertyCell *drvr_cell,
         auto load_idx_itr = load_pin_index_map.find(load_pin);
         if (load_idx_itr != load_pin_index_map.end()) {
           size_t load_idx = load_idx_itr->second;
-          double wire_delay = _delayV[i] - _delayV[0];
-          double load_slew = _slewV[i];
-          thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+          const auto [wire_delay, load_slew]
+            = thresholdAdjust(load_pin, drvr_library, rf,
+                              _delayV[i] - _delayV[0], _slewV[i]);
           dcalc_result.setWireDelay(load_idx, wire_delay);
           dcalc_result.setLoadSlew(load_idx, load_slew);
         }
