@@ -28,10 +28,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
-<<<<<<< HEAD
 #include <vector>
-=======
->>>>>>> d418d9bf (return values)
 #include <utility>
 
 #include "Delay.hh"
@@ -176,12 +173,9 @@ public:
                              DcalcAPIndex ap_index,
                              bool annotated);
 
-<<<<<<< HEAD
-  void minPulseWidthArc(Vertex *vertex,
-                        const RiseFall *hi_low,
-                        // Return values.
-                        Edge *&edge,
-                        TimingArc *&arc);
+  std::pair<Edge*, TimingArc*>
+  minPulseWidthArc(Vertex *vertex,
+                   const RiseFall *hi_low);
 
   // SDF overrides for the Liberty pin min_period attribute, not timing arcs.
   std::optional<float>
@@ -191,22 +185,6 @@ public:
   setPinPeriodAnnotation(const Pin *pin,
                          DcalcAPIndex ap_index,
                          float period);
-=======
-  // Both return {edge, arc}, or {nullptr, nullptr} when no arc matches.
-  std::pair<Edge*, TimingArc*>
-  minPulseWidthArc(Vertex *vertex,
-                   const RiseFall *hi_low);
-  std::pair<Edge*, TimingArc*>
-  minPeriodArc(Vertex *vertex,
-               const RiseFall *rf);
-  // Returns the SDF period check annotation, if present.
-  std::optional<float>
-  periodCheckAnnotation(const Pin *pin,
-                        DcalcAPIndex ap_index) const;
-  void setPeriodCheckAnnotation(const Pin *pin,
-                                DcalcAPIndex ap_index,
-                                float period);
->>>>>>> d418d9bf (return values)
 
   // Remove all delay and slew annotations.
   void removeDelaySlewAnnotations();

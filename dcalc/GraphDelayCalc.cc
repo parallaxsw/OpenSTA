@@ -1900,36 +1900,26 @@ GraphDelayCalc::minPeriod(const Pin *pin,
         // The clock period must satisfy every enabled check.
         for (const TimingArc *arc : edge->timingArcSet()->arcs()) {
           float period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
-          if (!exists
-              || period > min_period) {
-            return {period, true};
-          }
+          return {period, true};
         }
       }
     }
   }
-  if (!exists) {
-    // Liberty port min_period attribute.
-    LibertyPort *port = network_->libertyPort(pin);
-    if (port) {
-      auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
-      Instance *inst = network_->instance(pin);
-      for (const Mode *mode : modes_) {
-        const Sdc *sdc = mode->sdc();
-        OperatingConditions *op_cond = sdc->operatingConditions(min_max);
-        const Pvt *pvt = inst ? sdc->pvt(inst, min_max) : nullptr;
-        float min_period1 = 0.0;
-        bool exists1 = false;
-        port->minPeriod(op_cond, pvt, min_period1, exists1);
-        if (exists1) {
-          if (annotation)
-            return {*annotation, true};
-          if (!exists
-              || min_period1 < min_period) {
-            return {min_period1, true};
-          }
-        }
-      }
+  // Liberty port min_period attribute.
+  LibertyPort *port = network_->libertyPort(pin);
+  if (port) {
+    auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
+    Instance *inst = network_->instance(pin);
+    for (const Mode *mode : modes_) {
+      const Sdc *sdc = mode->sdc();
+      OperatingConditions *op_cond = sdc->operatingConditions(min_max);
+      const Pvt *pvt = inst ? sdc->pvt(inst, min_max) : nullptr;
+      float min_period1 = 0.0;
+      bool exists1 = false;
+      port->minPeriod(op_cond, pvt, min_period1, exists1);
+      if (exists1
+          && annotation)
+        return {*annotation, true};
     }
   }
   return {0.0, false};
