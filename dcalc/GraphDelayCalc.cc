@@ -1879,7 +1879,7 @@ GraphDelayCalc::reportDelayCalc(const Edge *edge,
 
 ////////////////////////////////////////////////////////////////
 
-std::pair<float, bool>
+std::optional<float>
 GraphDelayCalc::minPeriod(const Pin *pin,
                           const Scene *scene)
 {
@@ -1939,7 +1939,10 @@ GraphDelayCalc::minPeriod(const Pin *pin,
       }
     }
   }
-  return {min_period, exists};
+  if (exists)
+    return min_period;
+  else
+    return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////

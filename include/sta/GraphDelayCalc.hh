@@ -128,7 +128,7 @@ public:
   //  SDF annotation
   //  Liberty port timing group timing_type minimum_period.
   //  Liberty port min_period attribute.
-  std::pair<float, bool>
+  std::optional<float>
   minPeriod(const Pin *pin,
             const Scene *scene);
 
