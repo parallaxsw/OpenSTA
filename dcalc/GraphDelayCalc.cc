@@ -1883,6 +1883,8 @@ std::pair<float, bool>
 GraphDelayCalc::minPeriod(const Pin *pin,
                           const Scene *scene)
 {
+  bool exists = false;
+  float min_period = MinMax::min()->initValue();
   const MinMax *min_max = MinMax::max();
   const DcalcAPIndex dcalc_ap_index = scene->dcalcAnalysisPtIndex(min_max);
   const Mode *mode = scene->mode();
@@ -1900,29 +1902,44 @@ GraphDelayCalc::minPeriod(const Pin *pin,
         // The clock period must satisfy every enabled check.
         for (const TimingArc *arc : edge->timingArcSet()->arcs()) {
           float period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
-          return {period, true};
+          if (!exists
+              || period > min_period) {
+            min_period = period;
+            exists = true;
+          }
         }
       }
     }
   }
-  // Liberty port min_period attribute.
-  LibertyPort *port = network_->libertyPort(pin);
-  if (port) {
-    auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
-    Instance *inst = network_->instance(pin);
-    for (const Mode *mode : modes_) {
-      const Sdc *sdc = mode->sdc();
-      OperatingConditions *op_cond = sdc->operatingConditions(min_max);
-      const Pvt *pvt = inst ? sdc->pvt(inst, min_max) : nullptr;
-      float min_period1 = 0.0;
-      bool exists1 = false;
-      port->minPeriod(op_cond, pvt, min_period1, exists1);
-      if (exists1
-          && annotation)
-        return {*annotation, true};
+  if (!exists) {
+    // Liberty port min_period attribute.
+    LibertyPort *port = network_->libertyPort(pin);
+    if (port) {
+      auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
+      Instance *inst = network_->instance(pin);
+      for (const Mode *mode : modes_) {
+        const Sdc *sdc = mode->sdc();
+        OperatingConditions *op_cond = sdc->operatingConditions(min_max);
+        const Pvt *pvt = inst ? sdc->pvt(inst, min_max) : nullptr;
+        float min_period1 = 0.0;
+        bool exists1 = false;
+        port->minPeriod(op_cond, pvt, min_period1, exists1);
+        if (exists1) {
+          if (annotation) {
+            min_period = *annotation;
+            exists = true;
+            break;
+          }
+          if (!exists
+              || min_period1 < min_period) {
+            min_period = min_period1;
+            exists = true;
+          }
+        }
+      }
     }
   }
-  return {0.0, false};
+  return {min_period, exists};
 }
 
 ////////////////////////////////////////////////////////////////
