@@ -452,7 +452,7 @@ DmpCeffTwoPoleDelayCalc::loadDelay(double vth,
     double exp_p1_t1 = exp(-p1 * t1);
     double exp_p2_t1 = exp(-p2 * t1);
     double y_t1 = (t1 - B + k1_p1_2 * exp_p1_t1
-                   + k2_p2_2 * exp_p1_t1) / tt;
+                   + k2_p2_2 * exp_p2_t1) / tt;
     double yp_t1 = (1 - k1 / p1 * exp_p1_t1
                     - k2 / p2 * exp_p2_t1) / tt;
     double delay = t1 - (y_t1 - vth) / yp_t1;
