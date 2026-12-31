@@ -148,6 +148,7 @@ record_public_tests {
   clk_skew_update2
   clk_skew_update3
   clock_delete_inst
+  cmd_file_line
   dcalc_cond_disabled_slew
   dcalc_incr_annotated_load_slew
   dcalc_incr_out_to_out_arc
@@ -296,6 +297,7 @@ record_public_tests {
   verilog_write_escape
   verilog_write_gzip
   verilog_unconnected_hpin
+  warn_proc_expand_args
   write_path_spice_arc_sense
   write_path_spice_async_set_reset
   write_sdf_gzip
