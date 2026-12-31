@@ -1,5 +1,5 @@
 # verilog attribute parse/access via properties
-read_liberty ../examples/asap7_small_ss.lib.gz
+read_liberty asap7_small_ss.lib.gz
 read_verilog verilog_attribute.v
 link_design counter
 create_clock -name clk [get_ports clk] -period 50

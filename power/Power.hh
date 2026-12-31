@@ -228,9 +228,14 @@ protected:
                       const MinMax *min_max);
   void seedActivities(BfsFwdIterator &bfs);
   void seedRegOutputActivities(const Instance *reg,
+                               const LibertyCell *test_cell,
 			       const Sequential &seq,
 			       LibertyPort *output,
 			       bool invert);
+  std::pair<PwrActivity, bool> annotatedStateActivity(const Instance *reg,
+                                                      const LibertyCell *test_cell,
+                                                      const Sequential &seq,
+                                                      const LibertyPort *state);
   void seedRegOutputActivities(const Instance *inst,
 			       BfsFwdIterator &bfs);
   void seedRegOutputActivities(const Instance *inst,
@@ -306,6 +311,8 @@ private:
   PwrActivity global_activity_;
   // set_pin_activity -input
   PwrActivity input_activity_;
+  // False if input_activity_ is the default for the current clocks.
+  bool input_activity_set_{false};
   // set_pin_activity -input_ports -pins
   PwrActivityMap user_activity_map_;
   // Propagated activities.
@@ -313,16 +320,16 @@ private:
   PwrSeqActivityMap seq_activity_map_{100,
                                         SeqPinHash(network_),
                                         SeqPinEqual()};
-  bool activities_valid_{false};
+  bool activities_valid_ = false;
   Bdd bdd_;
   std::map<const Instance*, PowerResult, InstanceIdLess> instance_powers_{
       InstanceIdLess(network_)};
-  bool instance_powers_valid_{false};
+  bool instance_powers_valid_ = false;
 
   static constexpr int max_activity_passes_ = 50;
   std::unordered_map<const Pin*, float> launch_period_cache_;
-  bool convergence_warned_{false};
-  bool slew_limit_warned_{false};
+  bool convergence_warned_ = false;
+  bool slew_limit_warned_ = false;
 
   friend class PropActivityVisitor;
 };

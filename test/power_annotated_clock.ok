@@ -1,0 +1,12 @@
+Annotated 6 pin activities.
+ra/CK 2.00000e+08 0.500 saif
+rb/CK 1.00000e+08 0.250 saif
+rc/CK 0.00000e+00 0.000 saif
+rd/CK 4.00000e+08 0.500 clock
+   Internal  Switching    Leakage      Total
+      Power      Power      Power      Power (Watts)
+--------------------------------------------
+   4.00e-07   0.00e+00   0.00e+00   4.00e-07 rd
+   2.00e-07   0.00e+00   0.00e+00   2.00e-07 ra
+   1.00e-07   0.00e+00   0.00e+00   1.00e-07 rb
+   0.00e+00   0.00e+00   0.00e+00   0.00e+00 rc

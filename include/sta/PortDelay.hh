@@ -61,10 +61,10 @@ protected:
 
   const Pin *pin_;
   const ClockEdge *clk_edge_;
-  bool source_latency_included_{false};
-  bool network_latency_included_{false};
+  bool source_latency_included_ = false;
+  bool network_latency_included_ = false;
   const Pin *ref_pin_{nullptr};
-  bool ref_pin_edges_exist_{false};
+  bool ref_pin_edges_exist_ = false;
   RiseFallMinMax delays_;
   PinSet leaf_pins_;
 };

@@ -1,0 +1,14 @@
+(SAIFILE
+(SAIFVERSION "2.0")
+(DIRECTION "backward")
+(DIVIDER / )
+(TIMESCALE 1ns)
+(DURATION 1000)
+ (INSTANCE top
+  (NET
+   (clk_a (T0 500) (T1 500) (TZ 0) (TX 0) (TB 0) (TC 200))
+   (clk_b (T0 750) (T1 250) (TZ 0) (TX 0) (TB 0) (TC 100))
+   (clk_c (T0 1000) (T1 0) (TZ 0) (TX 0) (TB 0) (TC 0))
+  )
+ )
+)

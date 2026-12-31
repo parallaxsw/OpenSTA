@@ -38,16 +38,17 @@ DataCheck::DataCheck(Pin *from,
 {
 }
 
-void
+std::optional<float>
 DataCheck::margin(const RiseFall *from_rf,
                   const RiseFall *to_rf,
-                  const SetupHold *setup_hold,
-                  // Return values.
-                  float &margin,
-                  bool &exists) const
+                  const SetupHold *setup_hold) const
 {
-  margins_[from_rf->index()].value(to_rf, setup_hold,
-                                   margin, exists);
+  float margin;
+  bool exists;
+  margins_[from_rf->index()].value(to_rf, setup_hold, margin, exists);
+  if (exists)
+    return margin;
+  return std::nullopt;
 }
 
 void
@@ -79,21 +80,15 @@ DataCheck::empty() const
   return true;
 }
 
-void
-DataCheck::marginIsOneValue(const SetupHold *setup_hold,
-                            // Return values.
-                            float &value,
-                            bool &one_value) const
+std::optional<float>
+DataCheck::marginIsOneValue(const SetupHold *setup_hold) const
 {
   float value1, value2;
   if (margins_[RiseFall::riseIndex()].isOneValue(setup_hold, value1)
       && margins_[RiseFall::fallIndex()].isOneValue(setup_hold, value2)
-      && value1 == value2) {
-    value = value1;
-    one_value = true;
-  }
-  else
-    one_value = false;
+      && value1 == value2)
+    return value1;
+  return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////

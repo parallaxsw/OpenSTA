@@ -409,26 +409,26 @@ protected:
   DelayModelType delay_model_type_{DelayModelType::table};
   BusDclMap bus_dcls_;
   TableTemplateMap template_maps_[table_template_type_count];
-  float nominal_process_{0.0F};
-  float nominal_voltage_{0.0F};
-  float nominal_temperature_{0.0F};
+  float nominal_process_ = 0.0F;
+  float nominal_voltage_ = 0.0F;
+  float nominal_temperature_ = 0.0F;
   ScaleFactors *scale_factors_{nullptr};
   ScaleFactorsMap scale_factors_map_;
   TableModel *wire_slew_degradation_tbls_[RiseFall::index_count]{nullptr, nullptr};
-  float default_input_pin_cap_{0.0F};
-  float default_output_pin_cap_{0.0F};
-  float default_bidirect_pin_cap_{0.0F};
+  float default_input_pin_cap_ = 0.0F;
+  float default_output_pin_cap_ = 0.0F;
+  float default_bidirect_pin_cap_ = 0.0F;
   RiseFallValues default_intrinsic_;
   RiseFallValues default_inout_pin_res_;
   RiseFallValues default_output_pin_res_;
-  float default_fanout_load_{0.0F};
-  bool default_fanout_load_exists_{false};
-  float default_max_cap_{0.0F};
-  bool default_max_cap_exists_{false};
-  float default_max_fanout_{0.0F};
-  bool default_max_fanout_exists_{false};
-  float default_max_slew_{0.0F};
-  bool default_max_slew_exists_{false};
+  float default_fanout_load_ = 0.0F;
+  bool default_fanout_load_exists_ = false;
+  float default_max_cap_ = 0.0F;
+  bool default_max_cap_exists_ = false;
+  float default_max_fanout_ = 0.0F;
+  bool default_max_fanout_exists_ = false;
+  float default_max_slew_ = 0.0F;
+  bool default_max_slew_exists_ = false;
   float input_threshold_[RiseFall::index_count]{input_threshold_default_,
                                                 input_threshold_default_};
   float output_threshold_[RiseFall::index_count]{output_threshold_default_,
@@ -437,7 +437,7 @@ protected:
                                                      slew_lower_threshold_default_};
   float slew_upper_threshold_[RiseFall::index_count]{slew_upper_threshold_default_,
                                                      slew_upper_threshold_default_};
-  float slew_derate_from_library_{1.0F};
+  float slew_derate_from_library_ = 1.0F;
   WireloadMap wireloads_;
   const Wireload *default_wire_load_{nullptr};
   WireloadMode default_wire_load_mode_{WireloadMode::unknown};
@@ -445,7 +445,7 @@ protected:
   WireloadSelectionMap wire_load_selections_;
   OperatingConditionsMap operating_conditions_;
   OperatingConditions *default_operating_conditions_{nullptr};
-  float ocv_arc_depth_{0.0F};
+  float ocv_arc_depth_ = 0.0F;
   OcvDerate *default_ocv_derate_{nullptr};
   OcvDerateMap ocv_derate_map_;
   SupplyVoltageMap supply_voltage_map_;
@@ -679,23 +679,23 @@ protected:
                        const MinMax *min_max) const;
 
   LibertyLibrary *liberty_library_{nullptr};
-  float area_{0.0F};
-  bool dont_use_{false};
-  bool is_macro_{false};
-  bool is_memory_{false};
-  bool is_pad_{false};
-  bool is_clock_cell_{false};
-  bool is_level_shifter_{false};
+  float area_ = 0.0F;
+  bool dont_use_ = false;
+  bool is_macro_ = false;
+  bool is_memory_ = false;
+  bool is_pad_ = false;
+  bool is_clock_cell_ = false;
+  bool is_level_shifter_ = false;
   LevelShifterType level_shifter_type_{LevelShifterType::HL_LH};
-  bool is_isolation_cell_{false};
-  bool always_on_{false};
+  bool is_isolation_cell_ = false;
+  bool always_on_ = false;
   SwitchCellType switch_cell_type_{SwitchCellType::fine_grain};
-  bool interface_timing_{false};
+  bool interface_timing_ = false;
   ClockGateType clock_gate_type_{ClockGateType::none};
   TimingArcSetSeq timing_arc_sets_;
   TimingArcSetSet timing_arc_set_set_;
   LibertyPortPairTimingArcMap port_timing_arc_set_map_;
-  bool has_infered_reg_timing_arcs_{false};
+  bool has_infered_reg_timing_arcs_ = false;
   InternalPowerSeq internal_powers_;
   PortInternalPowerMap port_internal_powers_;
   LeakagePowerSeq leakage_powers_;
@@ -715,13 +715,13 @@ protected:
   LatchEnableSeq latch_enables_;
   // Ports that have latch D->Q timing arc sets from them.
   LibertyPortSet latch_data_ports_;
-  float ocv_arc_depth_{0.0F};
+  float ocv_arc_depth_ = 0.0F;
   OcvDerate *ocv_derate_{nullptr};
   OcvDerateMap ocv_derate_map_;
   std::vector<LibertyCell*> scene_cells_;
-  float leakage_power_{0.0F};
-  bool leakage_power_exists_{false};
-  bool has_internal_ports_{false};
+  float leakage_power_ = 0.0F;
+  bool leakage_power_exists_ = false;
+  bool has_internal_ports_ = false;
   std::atomic<bool> have_voltage_waveforms_{false};
   std::mutex waveform_lock_;
   std::string footprint_;
@@ -961,10 +961,10 @@ protected:
   RiseFallMinMax capacitance_;
   MinMaxFloatValues slew_limit_;   // inputs and outputs
   MinMaxFloatValues cap_limit_;    // outputs
-  float fanout_load_{0.0F};        // inputs
-  bool fanout_load_exists_{false};
+  float fanout_load_ = 0.0F;       // inputs
+  bool fanout_load_exists_ = false;
   MinMaxFloatValues fanout_limit_; // outputs
-  float min_period_{0.0F};
+  float min_period_ = 0.0F;
   float min_pulse_width_[RiseFall::index_count]{0.0F, 0.0F};
   const RiseFall *pulse_clk_trigger_{nullptr};
   const RiseFall *pulse_clk_sense_{nullptr};
@@ -975,23 +975,23 @@ protected:
   DriverWaveform *driver_waveform_[RiseFall::index_count]{nullptr, nullptr};
 
   bool min_pulse_width_exists_:RiseFall::index_count {false};
-  bool min_period_exists_:1 {false};
-  bool is_clk_:1 {false};
-  bool is_reg_clk_:1 {false};
-  bool is_reg_output_:1 {false};
-  bool is_latch_data_: 1 {false};
-  bool is_latch_output_:1 {false};
-  bool is_check_clk_:1 {false};
-  bool is_clk_gate_clk_:1 {false};
-  bool is_clk_gate_enable_:1 {false};
-  bool is_clk_gate_test_:1 {false};
-  bool is_clk_gate_out_:1 {false};
-  bool is_pll_feedback_:1 {false};
-  bool isolation_cell_data_:1 {false};
-  bool isolation_cell_enable_:1 {false};
-  bool level_shifter_data_:1 {false};
-  bool is_switch_:1 {false};
-  bool is_pad_:1 {false};
+  bool min_period_exists_:1 = false;
+  bool is_clk_:1 = false;
+  bool is_reg_clk_:1 = false;
+  bool is_reg_output_:1 = false;
+  bool is_latch_data_:1 = false;
+  bool is_latch_output_:1 = false;
+  bool is_check_clk_:1 = false;
+  bool is_clk_gate_clk_:1 = false;
+  bool is_clk_gate_enable_:1 = false;
+  bool is_clk_gate_test_:1 = false;
+  bool is_clk_gate_out_:1 = false;
+  bool is_pll_feedback_:1 = false;
+  bool isolation_cell_data_:1 = false;
+  bool isolation_cell_enable_:1 = false;
+  bool level_shifter_data_:1 = false;
+  bool is_switch_:1 = false;
+  bool is_pad_:1 = false;
 
 private:
   friend class LibertyLibrary;

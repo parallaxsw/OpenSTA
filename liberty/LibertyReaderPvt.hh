@@ -24,30 +24,31 @@
 
 #pragma once
 
+#include <array>
 #include <cstdarg>
 #include <functional>
 #include <memory>
-#include <array>
+#include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
-#include "StringUtil.hh"
-#include "MinMax.hh"
-#include "NetworkClass.hh"
-#include "Transition.hh"
-#include "TimingArc.hh"
 #include "InternalPower.hh"
 #include "LeakagePower.hh"
 #include "Liberty.hh"
-#include "Sequential.hh"
-#include "TableModel.hh"
+#include "LibertyBuilder.hh"
 #include "LibertyParser.hh"
 #include "LibertyReader.hh"
-#include "LibertyBuilder.hh"
+#include "MinMax.hh"
+#include "NetworkClass.hh"
 #include "Report.hh"
+#include "Sequential.hh"
+#include "StringUtil.hh"
+#include "TableModel.hh"
+#include "TimingArc.hh"
+#include "Transition.hh"
 
 namespace sta {
 
@@ -334,18 +335,24 @@ protected:
                         const LibertyGroup *seq_group,
                         std::string_view attr_name,
                         int size);
-  void makeSeqPorts(LibertyCell *cell,
-                    const LibertyGroup *seq_group,
-                    // Return values.
-                    LibertyPort *&out_port,
-                    LibertyPort *&out_port_inv,
-                    size_t &size);
-  void seqPortNames(const LibertyGroup *group,
-                    // Return values.
-                    std::string &out_name,
-                    std::string &out_inv_name,
-                    bool &has_size,
-                    size_t &size);
+  struct SeqPorts
+  {
+    LibertyPort *out_port;
+    LibertyPort *out_port_inv;
+    size_t size;
+  };
+  struct SeqPortNames
+  {
+    std::string_view out_name;
+    std::string_view out_inv_name;
+    size_t size;
+    bool is_bus;
+  };
+  SeqPorts
+  makeSeqPorts(LibertyCell *cell,
+               const LibertyGroup *seq_group);
+  SeqPortNames
+  seqPortNames(const LibertyGroup *group) const;
   TimingModel *makeScalarCheckModel(LibertyCell *cell,
                                     float value,
                                     ScaleFactorType scale_factor_type,
@@ -439,21 +446,14 @@ protected:
   StateInternalValues parseStateInternalValues(StringSeq &states,
                                                const LibertySimpleAttr *attr);
 
-  void getAttrFloat2(const LibertyComplexAttr *attr,
-                     // Return values.
-                     float &value1,
-                     float &value2,
-                     bool &exists);
-  void getAttrFloat(const LibertyComplexAttr *attr,
-                    const LibertyAttrValue *attr_value,
-                    // Return values.
-                    float &value,
-                    bool &valid);
+  std::optional<std::pair<float, float>>
+  getAttrFloat2(const LibertyComplexAttr *attr);
+  std::optional<float>
+  getAttrFloat(const LibertyComplexAttr *attr,
+               const LibertyAttrValue *attr_value);
   LogicValue getAttrLogicValue(const LibertySimpleAttr *attr);
-  void getAttrBool(const LibertySimpleAttr *attr,
-                   // Return values.
-                   bool &value,
-                   bool &exists);
+  std::optional<bool>
+  getAttrBool(const LibertySimpleAttr *attr);
   const EarlyLateAll *getAttrEarlyLate(const LibertySimpleAttr *attr);
 
   FloatSeq parseFloatList(const std::string &float_list,
@@ -463,9 +463,8 @@ protected:
                         const LibertyGroup *group);
   FloatSeq readFloatSeq(const LibertyComplexAttr *attr,
                         float scale);
-  void variableValue(std::string_view var,
-                     float &value,
-                     bool &exists);
+  std::optional<float>
+  variableValue(std::string_view var) const;
   FuncExpr *parseFunc(std::string_view func,
                       std::string_view attr_name,
                       const LibertyCell *cell,
@@ -584,10 +583,10 @@ protected:
   LibertyPort *range_bus_port_{nullptr};
   std::string range_bus_name_;
   LibertyPort *range_name_next_{nullptr};
-  int range_from_{0};
-  int range_to_{0};
-  int range_bit_{0};
-  unsigned size_{0};
+  int range_from_ = 0;
+  int range_to_ = 0;
+  int range_bit_ = 0;
+  unsigned size_ = 0;
 };
 
 class OutputWaveform

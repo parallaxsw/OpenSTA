@@ -42,7 +42,6 @@ isBusName(std::string_view name,
 // bus[bit]
 //  bus_name = "bus"
 //  index = bit
-// Caller must delete returned bus_name string.
 void
 parseBusName(std::string_view name,
              char brkt_left,
@@ -65,7 +64,6 @@ parseBusName(std::string_view name,
 
 // Parse a bus range, such as BUS[4:0].
 // bus_name is set to null if name is not a range.
-// Caller must delete returned bus_name string.
 void
 parseBusName(std::string_view name,
              char brkt_left,

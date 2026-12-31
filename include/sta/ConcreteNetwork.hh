@@ -354,7 +354,7 @@ protected:
   ConcretePin *net_next_{nullptr};
   ConcretePin *net_prev_{nullptr};
   ObjectId id_;
-  VertexId vertex_id_{vertex_id_null};
+  VertexId vertex_id_ = vertex_id_null;
 
 private:
   friend class ConcreteNetwork;

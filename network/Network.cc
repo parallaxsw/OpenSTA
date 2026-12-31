@@ -1278,7 +1278,7 @@ private:
   const Network *network_;
   LeafInstanceIterator *leaf_iter_;
   InstancePinIterator *pin_iter_{nullptr};
-  bool visited_top_{false};
+  bool visited_top_ = false;
 };
 
 PinIterator1::PinIterator1(const Network *network) :

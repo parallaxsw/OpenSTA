@@ -69,9 +69,9 @@ private:
   void freePush(TYPE *object,
                 ObjectId id);
 
-  size_t size_{0};
+  size_t size_ = 0;
   // Object ID of next free object.
-  ObjectId free_{object_id_null};
+  ObjectId free_ = object_id_null;
   std::vector<TableBlock<TYPE>*> blocks_;
   static constexpr ObjectId idx_mask_ = block_object_count - 1;
 };

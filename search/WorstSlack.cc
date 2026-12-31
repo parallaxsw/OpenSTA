@@ -43,36 +43,27 @@ WorstSlacks::WorstSlacks(StaState *sta) :
 {
 }
 
-void
-WorstSlacks::worstSlack(const MinMax *min_max,
-                        // Return values.
-                        Slack &worst_slack,
-                        Vertex *&worst_vertex)
+std::pair<Slack, Vertex*>
+WorstSlacks::worstSlack(const MinMax *min_max)
 {
-  worst_slack = MinMax::min()->initValue();
-  worst_vertex = nullptr;
+  Slack worst_slack = MinMax::min()->initValue();
+  Vertex *worst_vertex = nullptr;
   for (Scene *scene : sta_->scenes()) {
-    PathAPIndex path_ap_index = scene->pathIndex(min_max);
-    Slack worst_slack1;
-    Vertex *worst_vertex1;
-    worst_slacks_[path_ap_index].worstSlack(path_ap_index, worst_slack1,
-                                            worst_vertex1);
-    if (delayLess(worst_slack1, worst_slack, sta_)) {
-      worst_slack = worst_slack1;
-      worst_vertex = worst_vertex1;
+    auto [slack, vertex] = worstSlack(scene, min_max);
+    if (delayLess(slack, worst_slack, sta_)) {
+      worst_slack = slack;
+      worst_vertex = vertex;
     }
   }
+  return {worst_slack, worst_vertex};
 }
 
-void
+std::pair<Slack, Vertex*>
 WorstSlacks::worstSlack(const Scene *scene,
-                        const MinMax *min_max,
-                        // Return values.
-                        Slack &worst_slack,
-                        Vertex *&worst_vertex)
+                        const MinMax *min_max)
 {
   PathAPIndex path_ap_index = scene->pathIndex(min_max);
-  worst_slacks_[path_ap_index].worstSlack(path_ap_index, worst_slack, worst_vertex);
+  return worst_slacks_[path_ap_index].worstSlack(path_ap_index);
 }
 
 void
@@ -124,15 +115,11 @@ WorstSlack::deleteVertexBefore(Vertex *vertex)
   queue_->erase(vertex);
 }
 
-void
-WorstSlack::worstSlack(PathAPIndex path_ap_index,
-                       // Return values.
-                       Slack &worst_slack,
-                       Vertex *&worst_vertex)
+std::pair<Slack, Vertex*>
+WorstSlack::worstSlack(PathAPIndex path_ap_index)
 {
   findWorstSlack(path_ap_index);
-  worst_slack = worst_slack_;
-  worst_vertex = worst_vertex_;
+  return {worst_slack_, worst_vertex_};
 }
 
 void

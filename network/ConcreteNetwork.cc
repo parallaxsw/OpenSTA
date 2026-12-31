@@ -162,7 +162,7 @@ private:
 
   const ConcretePinSeq &pins_;
   int pin_count_;
-  int pin_index_{0};
+  int pin_index_ = 0;
   ConcretePin *next_;
 };
 

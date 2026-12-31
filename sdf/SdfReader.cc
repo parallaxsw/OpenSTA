@@ -23,6 +23,7 @@
 // This notice may not be removed or altered from any source distribution.
 
 #include "sdf/SdfReader.hh"
+#include "sdf/SdfReaderPvt.hh"
 
 #include <cctype>
 #include <cstdarg>
@@ -33,6 +34,7 @@
 #include "Debug.hh"
 #include "Error.hh"
 #include "Graph.hh"
+#include "Liberty.hh"
 #include "MinMax.hh"
 #include "Network.hh"
 #include "Report.hh"
@@ -42,7 +44,6 @@
 #include "Stats.hh"
 #include "TimingArc.hh"
 #include "Zlib.hh"
-#include "sdf/SdfReaderPvt.hh"
 #include "sdf/SdfScanner.hh"
 
 namespace sta {
@@ -604,36 +605,77 @@ SdfReader::timingCheckSetupHold1(SdfPortSpec *data_edge,
 }
 
 void
-SdfReader::timingCheckPeriod(SdfPortSpec *edge,
-                             SdfTriple *triple)
+SdfReader::timingCheckPeriod(SdfPortSpec *port_spec,
+                            SdfTriple *triple)
 {
   // Ignore non-incremental annotations in incremental only mode.
-  if (!(is_incremental_only_ && !in_incremental_) && instance_) {
-    std::string_view port_name = edge->port();
+  if (instance_
+      && triple->hasValue()
+      && !(is_incremental_only_
+           && !in_incremental_)) {
+    std::string_view port_name = port_spec->port();
     Cell *cell = network_->cell(instance_);
     Port *port = findPort(cell, port_name);
     if (port) {
-      // Edge specifier is ignored for period checks.
-      Pin *pin = network_->findPin(instance_, port_name);
-      if (pin) {
-        float **values = triple->values();
-        float *value_ptr = values[triple_min_index_];
-        if (value_ptr) {
-          float value = *value_ptr;
-          graph_->setPeriodCheckAnnotation(pin, arc_delay_min_index_, value);
-        }
-        if (triple_max_index_ != null_index_) {
-          value_ptr = values[triple_max_index_];
-          if (value_ptr) {
-            float value = *value_ptr;
-            graph_->setPeriodCheckAnnotation(pin, arc_delay_max_index_, value);
+      Pin *pin = network_->findPin(instance_, port);
+      if (pin)
+        annotatePeriod(pin, port_spec, triple);
+    }
+  }
+  delete port_spec;
+  deleteTriple(triple);
+}
+
+void
+SdfReader::annotatePeriod(Pin *pin,
+                          const SdfPortSpec *port_spec,
+                          SdfTriple *triple)
+{
+  Vertex *vertex = graph_->pinLoadVertex(pin);
+  const Transition *tr = port_spec->transition();
+  bool has_period_arc = false;
+  if (vertex) {
+    // Annotate period timing arcs with matching cond.
+    VertexOutEdgeIterator edges(vertex, graph_);
+    while (edges.hasNext()) {
+      Edge *edge = edges.next();
+      const TimingArcSet *set = edge->timingArcSet();
+      if (edge->role() == TimingRole::period()) {
+        has_period_arc = true;
+        if (condMatch(port_spec->cond(), set->sdfCondStart())
+            && condMatch(port_spec->cond(), set->sdfCondEnd())) {
+          for (TimingArc *arc : set->arcs()) {
+            if (tr == Transition::riseFall()
+                || tr == arc->fromEdge())
+              setEdgeArcDelays(edge, arc, triple);
           }
         }
       }
     }
   }
-  delete edge;
-  deleteTriple(triple);
+  if (!has_period_arc) {
+    // Annotate Liberty pin min_period attribute.
+    const LibertyPort *port = network_->libertyPort(pin);
+    float period;
+    bool has_pin_period = false;
+    if (port)
+      port->minPeriod(period, has_pin_period);
+    if (!has_pin_period)
+      warn(205, "PERIOD annotation on {} has no Liberty pin period check.",
+           network_->pathName(pin));
+    else if (vertex
+             && port_spec->cond().empty()) {
+      float **values = triple->values();
+      if (triple_min_index_ != null_index_
+          && values[triple_min_index_])
+        graph_->setPinPeriodAnnotation(pin, arc_delay_min_index_,
+                                       *values[triple_min_index_]);
+      if (triple_max_index_ != null_index_
+          && values[triple_max_index_])
+        graph_->setPinPeriodAnnotation(pin, arc_delay_max_index_,
+                                       *values[triple_max_index_]);
+    }
+  }
 }
 
 void

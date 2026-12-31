@@ -24,12 +24,18 @@
 
 #include "ParseBus.hh"
 
+#include <charconv>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 #include "StringUtil.hh"
 
 namespace sta {
+
+static std::optional<int>
+parseSubscript(std::string_view str);
 
 bool
 isBusName(std::string_view name,
@@ -87,10 +93,13 @@ parseBusName(std::string_view name,
       char brkt_left_ch = brkts_left[brkt_index];
       size_t left = name.rfind(brkt_left_ch);
       if (left != std::string_view::npos) {
-        is_bus = true;
-        bus_name.append(name.substr(0, left));
         // Simple bus subscript.
-        index = std::stoi(std::string(name.substr(left + 1)));
+        const auto subscript = parseSubscript(name.substr(left + 1, len - left - 2));
+        if (subscript) {
+          is_bus = true;
+          bus_name.append(name.substr(0, left));
+          index = *subscript;
+        }
       }
     }
   }
@@ -141,24 +150,49 @@ parseBusName(std::string_view name,
       char brkt_left_ch = brkts_left[brkt_index];
       size_t left = name.rfind(brkt_left_ch);
       if (left != std::string_view::npos) {
-        is_bus = true;
-        bus_name.append(name.substr(0, left));
         // Check for bus range.
         size_t range = name.find(':', left);
         if (range != std::string_view::npos) {
-          is_range = true;
-          from = std::stoi(std::string(name.substr(left + 1)));
-          to = std::stoi(std::string(name.substr(range + 1)));
+          const auto start = parseSubscript(name.substr(left + 1, range - left - 1));
+          const auto end = parseSubscript(name.substr(range + 1, len - range - 2));
+          if (start && end) {
+            is_bus = true;
+            is_range = true;
+            from = *start;
+            to = *end;
+          }
+        }
+        else if (name[left + 1] == '*') {
+          subscript_wild = true;
+          is_bus = true;
         }
         else {
-          if (left + 1 < len && name[left + 1] == '*')
-            subscript_wild = true;
-          else
-            from = to = std::stoi(std::string(name.substr(left + 1)));
+          const auto subscript = parseSubscript(name.substr(left + 1, len - left - 2));
+          if (subscript) {
+            is_bus = true;
+            from = to = *subscript;
+          }
         }
+        if (is_bus)
+          bus_name.append(name.substr(0, left));
       }
     }
   }
+}
+
+// Parse an integer bus subscript, ignoring surrounding spaces.
+static std::optional<int>
+parseSubscript(std::string_view str)
+{
+  std::string subscript(str);
+  trim(subscript);
+  const char *end = subscript.data() + subscript.size();
+  int value;
+  auto [ptr, ec] = std::from_chars(subscript.data(), end, value);
+  if (ec == std::errc() && ptr == end)
+    return value;
+  else
+    return std::nullopt;
 }
 
 std::string

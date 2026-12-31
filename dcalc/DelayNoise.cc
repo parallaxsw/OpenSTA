@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 
 #include "ConcreteNetwork.hh"
 #include "Debug.hh"
@@ -1450,14 +1451,12 @@ DelayNoise::writeCaseFiles(const Net *net,
                                                              scene, min_max);
           if (!gates.empty()) {
             std::string verilog_file = std::string(file_basename) + ".v";
-            Network *case_network = makeCaseNetwork(gates);
-            writeVerilog(verilog_file.c_str(), false, nullptr, case_network);
+            std::unique_ptr<Network> case_network(makeCaseNetwork(gates));
+            writeVerilog(verilog_file.c_str(), false, nullptr, case_network.get());
 
             std::string spef_file = std::string(file_basename) + ".spef";
-            writeCaseSpef(gates, spef_file, case_network, min_coupling_ratio,
+            writeCaseSpef(gates, spef_file, case_network.get(), min_coupling_ratio,
                           no_timestamp, scene, min_max);
-
-            delete case_network;
           }
         }
         else

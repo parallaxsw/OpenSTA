@@ -508,11 +508,10 @@ DmpCap::loadDelaySlew(const Pin *,
   return {delay, slew};
 }
 
-void
-DmpCap::evalDmpEqns(Eigen::Vector3d &,
-                    Eigen::Vector3d &,
-                    Eigen::Matrix3d &)
+DmpEqnResult
+DmpCap::evalDmpEqns(Eigen::Vector3d &)
 {
+  return {Eigen::Vector3d::Zero(), Eigen::Matrix3d::Zero()};
 }
 
 std::pair<double, double>
@@ -625,13 +624,11 @@ DmpPi::findDriverParamsPi()
   }
 }
 
-// Given x_ as a vector of input parameters, fill fvec_ with the
-// equations evaluated at x_ and fjac_ with the jacobian evaluated at x_.
-void
-DmpPi::evalDmpEqns(Eigen::Vector3d &x,
-                   Eigen::Vector3d &fvec,
-                   Eigen::Matrix3d &fjac)
+DmpEqnResult
+DmpPi::evalDmpEqns(Eigen::Vector3d &x)
 {
+  DmpEqnResult result;
+  auto &[fvec, fjac] = result;
   const double t0 = x[DmpParam::t0];
   const double dt = x[DmpParam::dt];
   const double ceff = x[DmpParam::ceff];
@@ -685,7 +682,7 @@ DmpPi::evalDmpEqns(Eigen::Vector3d &x,
       D_ * dt * exp_p2_dt - 2.0 * d_div_p2 * (1.0 - exp_p2_dt);
   const double term_rd = rd_ceff
       * (dt + dt * exp_dt_rd_ceff - 2.0 * rd_ceff * (1.0 - exp_dt_rd_ceff));
-  
+
   fjac(DmpFunc::ipi, DmpParam::dt) =
       (term_a + term_b + term_d + term_rd) / (rd_ * dt * dt * dt);
 
@@ -709,6 +706,7 @@ DmpPi::evalDmpEqns(Eigen::Vector3d &x,
     showJacobian(fjac);
     report_->report(".................");
   }
+  return result;
 }
 
 // Eqn 13, Eqn 14.
@@ -770,11 +768,11 @@ DmpOnePole::DmpOnePole(StaState *sta) :
 {
 }
 
-void
-DmpOnePole::evalDmpEqns(Eigen::Vector3d &x,
-                        Eigen::Vector3d &fvec,
-                        Eigen::Matrix3d &fjac)
+DmpEqnResult
+DmpOnePole::evalDmpEqns(Eigen::Vector3d &x)
 {
+  DmpEqnResult result{Eigen::Vector3d::Zero(), Eigen::Matrix3d::Zero()};
+  auto &[fvec, fjac] = result;
   double t0 = x[DmpParam::t0];
   double dt = x[DmpParam::dt];
 
@@ -804,6 +802,7 @@ DmpOnePole::evalDmpEqns(Eigen::Vector3d &x,
     showJacobian(fjac);
     report_->report(".................");
   }
+  return result;
 }
 
 double
@@ -900,18 +899,12 @@ DmpZeroC2::voCrossingUpperBound()
 
 // Newton-Raphson iteration to find zeros of a function.
 // driver_param_tol_ is the scale that all changes in x must be under (1.0 = 100%).
-// evalDmpEqns() fills fvec_ and fjac_.
 void
 DmpAlg::newtonRaphson(Eigen::Vector3d &x)
 {
-  Eigen::Vector3d fvec = Eigen::Vector3d::Zero();
-  Eigen::Matrix3d fjac = Eigen::Matrix3d::Zero();
-  Eigen::Vector3d p = Eigen::Vector3d::Zero();
-
   for (int k = 0; k < newton_raphson_max_iter_; k++) {
-    evalDmpEqns(x, fvec, fjac);
-
-    p = solveNewtonStep(fjac, fvec);
+    auto [fvec, fjac] = evalDmpEqns(x);
+    Eigen::Vector3d p = solveNewtonStep(fjac, fvec);
 
     // Note: 'auto' on Eigen expressions captures the expression template
     // and doesn't form a temporary vector/matrix, avoiding extra

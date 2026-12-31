@@ -23,12 +23,14 @@
 // This notice may not be removed or altered from any source distribution.
 
 #include "LibertyReader.hh"
+#include "LibertyReaderPvt.hh"
 
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -47,7 +49,6 @@
 #include "LibertyBuilder.hh"
 #include "LibertyClass.hh"
 #include "LibertyParser.hh"
-#include "LibertyReaderPvt.hh"
 #include "LinearModel.hh"
 #include "MinMax.hh"
 #include "Network.hh"
@@ -351,16 +352,14 @@ LibertyReader::readLibraryUnits(const LibertyGroup *library_group)
   if (cap_attr) {
     const LibertyAttrValueSeq &values = cap_attr->values();
     if (values.size() == 2) {
-      LibertyAttrValue *value = values[0];
-      auto [scale, valid] = value->floatValue();
-      if (valid) {
-        value = values[1];
+      if (auto scale = values[0]->floatValue()) {
+        const LibertyAttrValue *value = values[1];
         if (value->isString()) {
           const std::string suffix = value->stringValue();
           if (stringEqual(suffix, "ff"))
-            cap_scale_ = scale * 1E-15F;
+            cap_scale_ = *scale * 1E-15F;
           else if (stringEqual(suffix, "pf"))
-            cap_scale_ = scale * 1E-12F;
+            cap_scale_ = *scale * 1E-12F;
           else
             warn(1154, cap_attr, "capacitive_load_units are not ff or pf.");
         }
@@ -495,19 +494,17 @@ LibertyReader::readBusTypes(LibertyCell *cell,
   for (const LibertyGroup *type_group : group->findSubgroups("type")) {
     if (type_group->hasFirstParam()) {
       const std::string &name = type_group->firstParam();
-      int from, to;
-      bool from_exists, to_exists;
-      type_group->findAttrInt("bit_from", from, from_exists);
-      type_group->findAttrInt("bit_to", to, to_exists);
-      if (from_exists && to_exists) {
+      auto from = type_group->findAttrInt("bit_from");
+      auto to = type_group->findAttrInt("bit_to");
+      if (from && to) {
         if (cell)
-          cell->makeBusDcl(name, from, to);
+          cell->makeBusDcl(name, *from, *to);
         else
-          library_->makeBusDcl(name, from, to);
+          library_->makeBusDcl(name, *from, *to);
       }
-      else if (!from_exists)
+      else if (!from)
         warn(1179, type_group, "bus type missing bit_from.");
-      else if (!to_exists)
+      else
         warn(1180, type_group, "bus type missing bit_to.");
     }
   }
@@ -634,9 +631,8 @@ LibertyReader::readVoltateMaps(const LibertyGroup *library_group)
     const LibertyAttrValueSeq &values = volt_attr->values();
     if (values.size() == 2) {
       const std::string &volt_name = values[0]->stringValue();
-      auto [volt, valid] = values[1]->floatValue();
-      if (valid)
-        library_->addSupplyVoltage(volt_name, volt);
+      if (auto volt = values[1]->floatValue())
+        library_->addSupplyVoltage(volt_name, *volt);
       else
         warn(1166, volt_attr, "voltage_map voltage is not a float.");
     }
@@ -651,17 +647,12 @@ LibertyReader::readOperatingConds(const LibertyGroup *library_group)
     if (opcond_group->hasFirstParam()) {
       const std::string &name = opcond_group->firstParam();
       OperatingConditions *op_cond = library_->makeOperatingConditions(name);
-      float value;
-      bool exists;
-      opcond_group->findAttrFloat("process", value, exists);
-      if (exists)
-        op_cond->setProcess(value);
-      opcond_group->findAttrFloat("temperature", value, exists);
-      if (exists)
-        op_cond->setTemperature(value);
-      opcond_group->findAttrFloat("voltage", value, exists);
-      if (exists)
-        op_cond->setVoltage(value);
+      if (auto process = opcond_group->findAttrFloat("process"))
+        op_cond->setProcess(*process);
+      if (auto temperature = opcond_group->findAttrFloat("temperature"))
+        op_cond->setTemperature(*temperature);
+      if (auto voltage = opcond_group->findAttrFloat("voltage"))
+        op_cond->setVoltage(*voltage);
       const std::string &tree_type = opcond_group->findAttrString("tree_type");
       if (!tree_type.empty()) {
         WireloadTree wireload_tree = stringWireloadTree(tree_type);
@@ -729,11 +720,8 @@ LibertyReader::readScaleFactors(const LibertyGroup *scale_group,
         }
         else
           attr_name = sta::format("k_{}_{}", pvt_name, type_name);
-        float value;
-        bool exists;
-        scale_group->findAttrFloat(attr_name, value, exists);
-        if (exists)
-          scale_factors->setScale(type, pvt, rf, value);
+        if (auto value = scale_group->findAttrFloat(attr_name))
+          scale_factors->setScale(type, pvt, rf, *value);
       }
     }
   }
@@ -746,27 +734,21 @@ LibertyReader::readWireloads(const LibertyGroup *library_group)
     if (wl_group->hasFirstParam()) {
       const std::string &name = wl_group->firstParam();
       Wireload *wireload = library_->makeWireload(name);
-      float value;
-      bool exists;
-      wl_group->findAttrFloat("resistance", value, exists);
-      if (exists)
-        wireload->setResistance(value * res_scale_);
+      if (auto resistance = wl_group->findAttrFloat("resistance"))
+        wireload->setResistance(*resistance * res_scale_);
 
-      wl_group->findAttrFloat("capacitance", value, exists);
-      if (exists)
-        wireload->setCapacitance(value * cap_scale_);
+      if (auto capacitance = wl_group->findAttrFloat("capacitance"))
+        wireload->setCapacitance(*capacitance * cap_scale_);
 
-      wl_group->findAttrFloat("slope", value, exists);
-      if (exists)
-        wireload->setSlope(value);
+      if (auto slope = wl_group->findAttrFloat("slope"))
+        wireload->setSlope(*slope);
 
       for (const LibertyComplexAttr *fanout_attr :
              wl_group->findComplexAttrs("fanout_length")) {
-        float fanout, length;
-        bool exists;
-        getAttrFloat2(fanout_attr, fanout, length, exists);
-        if (exists)
+        if (auto values = getAttrFloat2(fanout_attr)) {
+          auto [fanout, length] = *values;
           wireload->addFanoutLength(fanout, length);
+        }
         else
           warn(1185, fanout_attr, "fanout_length is missing length and fanout.");
       }
@@ -789,18 +771,15 @@ LibertyReader::readWireloadSelection(const LibertyGroup *library_group)
            sel_group->findComplexAttrs("wire_load_from_area")) {
       const LibertyAttrValueSeq &values = area_attr->values();
       if (values.size() == 3) {
-        auto [min_area, min_valid] = values[0]->floatValue();
-        if (min_valid) {
-          auto [max_area, max_valid] = values[1]->floatValue();
-          if (max_valid) {
+        if (auto min_area = values[0]->floatValue()) {
+          if (auto max_area = values[1]->floatValue()) {
             LibertyAttrValue *value = values[2];
             if (value->isString()) {
               const std::string &wireload_name = value->stringValue();
               const Wireload *wireload =
                 library_->findWireload(wireload_name);
               if (wireload)
-                wireload_selection->addWireloadFromArea(min_area, max_area,
-                                                        wireload);
+                wireload_selection->addWireloadFromArea(*min_area, *max_area, wireload);
               else
                 warn(1187, area_attr, "wireload {} not found.", wireload_name);
             }
@@ -925,11 +904,8 @@ LibertyReader::readLibAttrFloat(const LibertyGroup *library_group,
                                 void (LibertyLibrary::*set_func)(float value),
                                 float scale)
 {
-  float value;
-  bool exists;
-  library_group->findAttrFloat(attr_name, value, exists);
-  if (exists)
-    (library_->*set_func)(value * scale);
+  if (auto value = library_group->findAttrFloat(attr_name))
+    (library_->*set_func)(*value * scale);
 }
 
 void
@@ -940,11 +916,8 @@ LibertyReader::readLibAttrFloat(const LibertyGroup *library_group,
                                 const RiseFall *rf,
                                 float scale)
 {
-  float value;
-  bool exists;
-  library_group->findAttrFloat(attr_name, value, exists);
-  if (exists)
-    (library_->*set_func)(rf, value * scale);
+  if (auto value = library_group->findAttrFloat(attr_name))
+    (library_->*set_func)(rf, *value * scale);
 }
 
 void
@@ -953,18 +926,15 @@ LibertyReader::readLibAttrFloatWarnZero(const LibertyGroup *library_group,
                                         void (LibertyLibrary::*set_func)(float value),
                                         float scale)
 {
-  float value;
-  bool exists;
-  library_group->findAttrFloat(attr_name, value, exists);
-  if (exists) {
-    if (value == 0.0F) {
+  if (auto value = library_group->findAttrFloat(attr_name)) {
+    if (*value == 0.0F) {
       const LibertySimpleAttr *attr = library_group->findSimpleAttr(attr_name);
       if (attr)
         warn(1171, attr, "{} is 0.0.", attr_name);
       else
         warn(1172, library_group, "{} is 0.0.", attr_name);
     }
-    (library_->*set_func)(value * scale);
+    (library_->*set_func)(*value * scale);
   }
 }
 
@@ -1351,12 +1321,9 @@ LibertyReader::readPortAttrFloat(std::string_view attr_name,
                                  const LibertyGroup *group,
                                  float scale)
 {
-  float value;
-  bool exists;
-  group->findAttrFloat(attr_name, value, exists);
-  if (exists) {
+  if (auto value = group->findAttrFloat(attr_name)) {
     for (LibertyPort *port : ports)
-      (port->*set_func)(value * scale);
+      (port->*set_func)(*value * scale);
   }
 }
 
@@ -1396,12 +1363,9 @@ LibertyReader::readPortAttrFloatMinMax(std::string_view attr_name,
                                        const MinMax *min_max,
                                        float scale)
 {
-  float value;
-  bool exists;
-  group->findAttrFloat(attr_name, value, exists);
-  if (exists) {
+  if (auto value = group->findAttrFloat(attr_name)) {
     for (LibertyPort *port : ports)
-      (port->*set_func)(value * scale, min_max);
+      (port->*set_func)(*value * scale, min_max);
   }
 }
 
@@ -1514,12 +1478,9 @@ LibertyReader::readCapacitance(const LibertyPortSeq &ports,
     // rise/fall_capacitance
     for (const RiseFall *rf : RiseFall::range()) {
       std::string attr_name = sta::format("{}_capacitance", rf->to_string());
-      float cap;
-      bool exists;
-      port_group->findAttrFloat(attr_name, cap, exists);
-      if (exists) {
+      if (auto cap = port_group->findAttrFloat(attr_name)) {
         for (const MinMax *min_max : MinMax::range())
-          port->setCapacitance(rf, min_max, cap * cap_scale_);
+          port->setCapacitance(rf, min_max, *cap * cap_scale_);
       }
 
       // rise/fall_capacitance_range(min_cap, max_cap);
@@ -1529,12 +1490,10 @@ LibertyReader::readCapacitance(const LibertyPortSeq &ports,
         const LibertyComplexAttr *attr = range_attrs[0];
         const LibertyAttrValueSeq &values = attr->values();
         if (values.size() == 2) {
-          auto [cap_min, min_valid] = values[0]->floatValue();
-          if (min_valid)
-            port->setCapacitance(rf, MinMax::min(), cap_min * cap_scale_);
-          auto [cap_max, max_valid] = values[1]->floatValue();
-          if (max_valid)
-            port->setCapacitance(rf, MinMax::max(), cap_max * cap_scale_);
+          if (auto cap_min = values[0]->floatValue())
+            port->setCapacitance(rf, MinMax::min(), *cap_min * cap_scale_);
+          if (auto cap_max = values[1]->floatValue())
+            port->setCapacitance(rf, MinMax::max(), *cap_max * cap_scale_);
         }
       }
     }
@@ -1544,19 +1503,15 @@ LibertyReader::readCapacitance(const LibertyPortSeq &ports,
     for (const MinMax *min_max : MinMax::range()) {
       // min/max_capacitance
       std::string attr_name = sta::format("{}_capacitance", min_max->to_string());
-      float limit;
-      bool exists;
-      port_group->findAttrFloat(attr_name, limit, exists);
-      if (exists)
-        port->setCapacitanceLimit(limit * cap_scale_, min_max);
+      if (auto limit = port_group->findAttrFloat(attr_name))
+        port->setCapacitanceLimit(*limit * cap_scale_, min_max);
 
       // min/max_transition
       attr_name = sta::format("{}_transition", min_max->to_string());
-      port_group->findAttrFloat(attr_name, limit, exists);
-      if (exists) {
-        if (min_max == MinMax::max() && limit == 0.0)
+      if (auto limit = port_group->findAttrFloat(attr_name)) {
+        if (min_max == MinMax::max() && *limit == 0.0)
           warn(1241, port_group, "max_transition is 0.0.");
-        port->setSlewLimit(limit * time_scale_, min_max);
+        port->setSlewLimit(*limit * time_scale_, min_max);
       }
     }
 
@@ -1600,11 +1555,8 @@ LibertyReader::readMinPulseWidth(LibertyCell *cell,
       const std::string mpw_attr_name = rf == RiseFall::rise()
         ? "min_pulse_width_high"
         : "min_pulse_width_low";
-      float mpw;
-      bool exists;
-      port_group->findAttrFloat(mpw_attr_name, mpw, exists);
-      if (exists) {
-        mpw *= time_scale_;
+      if (auto width = port_group->findAttrFloat(mpw_attr_name)) {
+        float mpw = *width * time_scale_;
         port->setMinPulseWidth(rf, mpw);
 
         // Make timing arcs for the port min_pulse_width_low/high attributes.
@@ -1674,13 +1626,9 @@ LibertyReader::makeSequentials(LibertyCell *cell,
   makeSequentials(cell, cell_group, false, "latch", "enable", "data_in");
   makeSequentials(cell, cell_group, false, "latch_bank", "enable", "data_in");
 
-  const LibertyGroup *lut_group = cell_group->findSubgroup("lut");;
-  if (lut_group) {
-    LibertyPort *out_port = nullptr;
-    LibertyPort *out_port_inv = nullptr;
-    size_t size;
-    makeSeqPorts(cell, lut_group, out_port, out_port_inv, size);
-  }
+  const LibertyGroup *lut_group = cell_group->findSubgroup("lut");
+  if (lut_group)
+    makeSeqPorts(cell, lut_group);
 }
 
 void
@@ -1693,10 +1641,7 @@ LibertyReader::makeSequentials(LibertyCell *cell,
 {
   for (const LibertyGroup *seq_group :
        cell_group->findSubgroups(seq_group_name)) {
-    LibertyPort *out_port = nullptr;
-    LibertyPort *out_port_inv = nullptr;
-    size_t size;
-    makeSeqPorts(cell, seq_group, out_port, out_port_inv, size);
+    auto [out_port, out_port_inv, size] = makeSeqPorts(cell, seq_group);
     FuncExpr *clk_expr = makeSeqFunc(cell, seq_group, clk_attr_name, size);
     FuncExpr *data_expr = makeSeqFunc(cell, seq_group, data_attr_name, size);
     FuncExpr *clr_expr = makeSeqFunc(cell, seq_group, "clear", size);
@@ -1738,72 +1683,50 @@ LibertyReader::makeSeqFunc(LibertyCell *cell,
   return expr;
 }
 
-void
+LibertyReader::SeqPorts
 LibertyReader::makeSeqPorts(LibertyCell *cell,
-                            const LibertyGroup *seq_group,
-                            // Return values.
-                            LibertyPort *&out_port,
-                            LibertyPort *&out_port_inv,
-                            size_t &size)
+                            const LibertyGroup *seq_group)
 {
-  std::string out_name, out_inv_name;
-  bool has_size;
-  seqPortNames(seq_group, out_name, out_inv_name, has_size, size);
+  auto [out_name, out_inv_name, size, is_bus] = seqPortNames(seq_group);
+  LibertyPort *out_port = nullptr;
+  LibertyPort *out_port_inv = nullptr;
   if (!out_name.empty()) {
-    if (has_size)
+    if (is_bus)
       out_port = makeBusPort(cell, out_name, size - 1, 0, nullptr);
     else
       out_port = makePort(cell, out_name);
     out_port->setDirection(PortDirection::internal());
   }
   if (!out_inv_name.empty()) {
-    if (has_size)
+    if (is_bus)
       out_port_inv = makeBusPort(cell, out_inv_name, size - 1, 0, nullptr);
     else
       out_port_inv = makePort(cell, out_inv_name);
     out_port_inv->setDirection(PortDirection::internal());
   }
+  return {out_port, out_port_inv, size};
 }
 
-void
-LibertyReader::seqPortNames(const LibertyGroup *group,
-                            // Return values.
-                            std::string &out_name,
-                            std::string &out_inv_name,
-                            bool &has_size,
-                            size_t &size)
+LibertyReader::SeqPortNames
+LibertyReader::seqPortNames(const LibertyGroup *group) const
 {
-  has_size = false;
   const size_t param_count = group->params().size();
-  if (param_count == 1) {
+  if (param_count == 1)
     // out_port
-    out_name = group->firstParam();
-    size = 1;
-  }
-  else if (param_count == 2) {
+    return {group->firstParam(), {}, 1, false};
+  if (param_count == 2)
     // out_port, out_port_inv
-    out_name = group->firstParam();
-    out_inv_name = group->secondParam();
-    size = 1;
-  }
-  else if (param_count == 3) {
-    LibertyAttrValue *third_value = group->params()[2];
-    auto [size_flt, size_valid] = third_value->floatValue();
-    if (size_valid) {
+    return {group->firstParam(), group->secondParam(), 1, false};
+  if (param_count == 3) {
+    const LibertyAttrValue *third_value = group->params()[2];
+    if (auto size = third_value->floatValue())
       // out_port, out_port_inv, bus_size
-      out_name = group->firstParam();
-      out_inv_name = group->secondParam();
-      size = static_cast<size_t>(size_flt);
-      has_size = true;
-    }
-    else {
-      // in_port (ignored), out_port, out_port_inv
-      out_name = group->secondParam();
-      out_inv_name = third_value->stringValue();
-      has_size = true;
-      size = 1;
-    }
+      return {group->firstParam(), group->secondParam(),
+              static_cast<size_t>(*size), true};
+    // in_port (ignored), out_port, out_port_inv
+    return {group->secondParam(), third_value->stringValue(), 1, true};
   }
+  return {};
 }
 
 ////////////////////////////////////////////////////////////////
@@ -1895,11 +1818,8 @@ LibertyReader::readCellAttrFloat(std::string_view attr_name,
                                  const LibertyGroup *group,
                                  float scale)
 {
-  float value;
-  bool exists;
-  group->findAttrFloat(attr_name, value, exists);
-  if (exists)
-    (cell->*set_func)(value * scale);
+  if (auto value = group->findAttrFloat(attr_name))
+    (cell->*set_func)(*value * scale);
 }
 
 void
@@ -1993,11 +1913,8 @@ LibertyReader::readGroupAttrFloat(std::string_view attr_name,
                                   const std::function<void(float)> &set_func,
                                   float scale)
 {
-  float value;
-  bool exists;
-  group->findAttrFloat(attr_name, value, exists);
-  if (exists)
-    set_func(value * scale);
+  if (auto value = group->findAttrFloat(attr_name))
+    set_func(*value * scale);
 }
 
 void
@@ -2124,10 +2041,9 @@ LibertyReader::makeLinearModels(LibertyCell *cell,
   for (const RiseFall *rf : RiseFall::range()) {
     std::string intr_attr_name = sta::format("intrinsic_{}", rf->to_string());
     float intr = 0.0;
-    bool intr_exists;
-    timing_group->findAttrFloat(intr_attr_name, intr, intr_exists);
-    if (intr_exists)
-      intr *= time_scale_;
+    bool intr_exists = true;
+    if (auto value = timing_group->findAttrFloat(intr_attr_name))
+      intr = *value * time_scale_;
     else
       library->defaultIntrinsic(rf, intr, intr_exists);
     TimingModel *model = nullptr;
@@ -2137,13 +2053,13 @@ LibertyReader::makeLinearModels(LibertyCell *cell,
       else {
         std::string res_attr_name = sta::format("{}_resistance", rf->to_string());
         float res = 0.0;
-        bool res_exists;
-        timing_group->findAttrFloat(res_attr_name, res, res_exists);
-        if (res_exists)
-          res *= res_scale_;
-        else
+        if (auto value = timing_group->findAttrFloat(res_attr_name))
+          res = *value * res_scale_;
+        else {
+          bool res_exists;
           library->defaultPinResistance(rf, PortDirection::output(),
                                         res, res_exists);
+        }
         model = new GateLinearModel(cell, intr, res);
       }
       timing_attrs.setModel(rf, model);
@@ -2417,11 +2333,8 @@ LibertyReader::readReceiverCapacitance(const LibertyGroup *timing_group,
   if (cap_group) {
     // For receiver_capacitance groups with mulitiple segments this
     // overrides the index passed in beginReceiverCapacitance1Rise/Fall.
-    int segment;
-    bool exists;
-    cap_group->findAttrInt("segment", segment, exists);
-    if (exists)
-      index = segment;
+    if (auto segment = cap_group->findAttrInt("segment"))
+      index = *segment;
     TableModel *model = readTableModel(cap_group, rf, TableTemplateType::delay,
                                        cap_scale_, ScaleFactorType::pin_cap);
     if (ReceiverModel::checkAxes(model)) {
@@ -2444,11 +2357,8 @@ LibertyReader::readOutputWaveforms(const LibertyGroup *timing_group,
   if (current_group) {
     OutputWaveformSeq output_currents;
     for (const LibertyGroup *vector_group : current_group->findSubgroups("vector")) {
-      float ref_time;
-      bool ref_time_exists;
-      vector_group->findAttrFloat("reference_time", ref_time, ref_time_exists);
-      if (ref_time_exists) {
-        ref_time *= time_scale_;
+      if (auto reference_time = vector_group->findAttrFloat("reference_time")) {
+        float ref_time = *reference_time * time_scale_;
         TableModel *table = readTableModel(vector_group, rf,
                                            TableTemplateType::output_current,
                                            current_scale_, ScaleFactorType::unknown);
@@ -2764,12 +2674,9 @@ LibertyReader::readLeakageGrouops(LibertyCell *cell,
 {
   for (const LibertyGroup *leak_group : cell_group->findSubgroups("leakage_power")) {
     FuncExpr *when = readFuncExpr(cell, leak_group, "when");
-    float power;
-    bool exists;
-    leak_group->findAttrFloat("value", power, exists);
-    if (exists) {
+    if (auto power = leak_group->findAttrFloat("value")) {
       LibertyPort *related_pg_port = findLibertyPort(cell, leak_group, "related_pg_pin");
-      cell->makeLeakagePower(related_pg_port, when, power * power_scale_);
+      cell->makeLeakagePower(related_pg_port, when, *power * power_scale_);
     }
     else
       warn(1307, leak_group, "leakage_power missing value.");
@@ -2796,18 +2703,18 @@ LibertyReader::readGeneratedClock(LibertyCell *cell,
       std::string master_pin = gen_clk_group->findAttrString("master_pin");
       trim(master_pin);
 
-      int divided_by = 1;
-      bool exists;
-      gen_clk_group->findAttrInt("divided_by", divided_by, exists);
-      int multiplied_by = 1;
-      gen_clk_group->findAttrInt("multiplied_by", multiplied_by, exists);
-      float duty_cycle = 0.0f;
-      gen_clk_group->findAttrFloat("duty_cycle", duty_cycle, exists);
+      auto clock_ratio = [gen_clk_group](std::string_view attr_name) {
+        if (auto ratio = gen_clk_group->findAttrInt(attr_name))
+          return *ratio;
+        // A missing ratio defaults to 1; an invalid ratio keeps the parse fallback.
+        return gen_clk_group->findSimpleAttr(attr_name) ? 0 : 1;
+      };
+      int divided_by = clock_ratio("divided_by");
+      int multiplied_by = clock_ratio("multiplied_by");
+      float duty_cycle = gen_clk_group->findAttrFloat("duty_cycle").value_or(0.0F);
 
-      bool invert = false;
       const LibertySimpleAttr *invert_attr = gen_clk_group->findSimpleAttr("invert");
-      if (invert_attr)
-        getAttrBool(invert_attr, invert, exists);
+      bool invert = invert_attr && getAttrBool(invert_attr).value_or(false);
 
       auto [edges, edges_valid] = readGeneratedClockEdges(cell, gen_clk_group,
                                                           name);
@@ -3387,10 +3294,8 @@ LibertyReader::makeFloatTable(const LibertyComplexAttr *values_attr,
     row.reserve(cols);
     if (value->isString())
       row = parseFloatList(value->stringValue(), scale, values_attr->line());
-    else if (value->isFloat()) {
-      auto [entry, valid] = value->floatValue();
-      row.push_back(entry * scale);
-    }
+    else if (auto entry = value->floatValue())
+      row.push_back(*entry * scale);
     else
       warn(1258, values_attr, "{} is not a list of floats.",
            values_attr->name());
@@ -3425,53 +3330,39 @@ LibertyReader::makeFloatTable(const LibertyComplexAttr *values_attr,
 
 // Get two floats in a complex attribute.
 //  attr(float1, float2);
-void
-LibertyReader::getAttrFloat2(const LibertyComplexAttr *attr,
-                             // Return values.
-                             float &value1,
-                             float &value2,
-                             bool &exists)
+std::optional<std::pair<float, float>>
+LibertyReader::getAttrFloat2(const LibertyComplexAttr *attr)
 {
-  exists = false;
   const LibertyAttrValueSeq &values = attr->values();
   if (values.size() == 2) {
-    LibertyAttrValue *value = values[0];
-    getAttrFloat(attr, value, value1, exists);
-    if (!exists)
+    auto first = getAttrFloat(attr, values[0]);
+    if (!first)
       warn(1272, attr, "{} is not a float.", attr->name());
 
-    value = values[1];
-    getAttrFloat(attr, value, value2, exists);
-    if (!exists)
-      warn(1273, attr, "{} is not a float.", attr->name());
+    auto second = getAttrFloat(attr, values[1]);
+    if (second)
+      // Keep the zero-fanout fallback when the length is valid.
+      return std::pair{first.value_or(0.0F), *second};
+    warn(1273, attr, "{} is not a float.", attr->name());
   }
   else
     warn(1274, attr, "{} requires 2 valules.", attr->name());
+  return std::nullopt;
 }
 
-void
+std::optional<float>
 LibertyReader::getAttrFloat(const LibertyComplexAttr *attr,
-                            const LibertyAttrValue *attr_value,
-                            // Return values.
-                            float &value,
-                            bool &valid)
+                            const LibertyAttrValue *attr_value)
 {
-  if (attr_value->isFloat()) {
-    auto [value1, valid1] = attr_value->floatValue();
-    value = value1;
-    valid = valid1;
+  if (attr_value->isString()) {
+    if (auto value = variableValue(attr_value->stringValue()))
+      return value;
   }
-  else if (attr_value->isString()) {
-    const std::string &str = attr_value->stringValue();
-    variableValue(str, value, valid);
-    if (!valid) {
-      auto [value1, valid1] = stringFloat(str);
-      value = value1;
-      valid = valid1;
-      if (!valid1)
-        warn(1183, attr->line(), "{} value {} is not a float.", attr->name(), str);
-    }
-  }
+  auto value = attr_value->floatValue();
+  if (!value)
+    warn(1183, attr->line(), "{} value {} is not a float.", attr->name(),
+         attr_value->stringValue());
+  return value;
 }
 
 // Parse string of comma separated floats.
@@ -3502,26 +3393,20 @@ LibertyReader::readFloatSeq(const LibertyComplexAttr *attr,
   FloatSeq values;
   const LibertyAttrValueSeq &attr_values = attr->values();
   if (attr_values.size() == 1) {
-    LibertyAttrValue *value = attr_values[0];
+    const LibertyAttrValue *value = attr_values[0];
     if (value->isString())
       values = parseFloatList(value->stringValue(), scale, attr->line());
-    else {
-      auto [entry, valid] = value->floatValue();
-      if (valid)
-        values.push_back(entry * scale);
-    }
+    else if (auto entry = value->floatValue())
+      values.push_back(*entry * scale);
   }
   else if (attr_values.size() > 1) {
-    for (LibertyAttrValue *value : attr_values) {
+    for (const LibertyAttrValue *value : attr_values) {
       if (value->isString()) {
         FloatSeq parsed = parseFloatList(value->stringValue(), scale, attr->line());
         values.insert(values.end(), parsed.begin(), parsed.end());
       }
-      else {
-        auto [entry, valid] = value->floatValue();
-        if (valid)
-          values.push_back(entry * scale);
-      }
+      else if (auto entry = value->floatValue())
+        values.push_back(*entry * scale);
     }
   }
   else
@@ -3531,29 +3416,21 @@ LibertyReader::readFloatSeq(const LibertyComplexAttr *attr,
 
 ////////////////////////////////////////////////////////////////
 
-void
-LibertyReader::getAttrBool(const LibertySimpleAttr *attr,
-                           // Return values.
-                           bool &value,
-                           bool &exists)
+std::optional<bool>
+LibertyReader::getAttrBool(const LibertySimpleAttr *attr)
 {
-  exists = false;
   const LibertyAttrValue &val = attr->value();
   if (val.isString()) {
     const std::string &str = val.stringValue();
-    if (stringEqual(str, "true")) {
-      value = true;
-      exists = true;
-    }
-    else if (stringEqual(str, "false")) {
-      value = false;
-      exists = true;
-    }
-    else
-      warn(1288, attr, "{} attribute is not boolean.", attr->name());
+    if (stringEqual(str, "true"))
+      return true;
+    if (stringEqual(str, "false"))
+      return false;
+    warn(1288, attr, "{} attribute is not boolean.", attr->name());
   }
   else
     warn(1289, attr, "{} attribute is not boolean.", attr->name());
+  return std::nullopt;
 }
 
 // Read L/H/X string attribute values as bool.
@@ -3609,19 +3486,16 @@ LibertyReader::parseFunc(std::string_view func,
 void
 LibertyReader::visitVariable(LibertyVariable *var)
 {
-  const std::string &var_name = var->variable();
-  float value;
-  bool exists;
-  findKeyValue(var_map_, var_name, value, exists);
-  var_map_[var_name] = var->value();
+  var_map_[var->variable()] = var->value();
 }
 
-void
-LibertyReader::variableValue(std::string_view var,
-                             float &value,
-                             bool &exists)
+std::optional<float>
+LibertyReader::variableValue(std::string_view var) const
 {
-  findKeyValue(var_map_, std::string(var), value, exists);
+  auto it = var_map_.find(var);
+  if (it != var_map_.end())
+    return it->second;
+  return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////

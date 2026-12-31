@@ -334,7 +334,7 @@ WriteSdc::write(std::string_view filename,
   writeEnvironment();
   writeDesignRules();
   writeVariables();
-  closeFile();
+  closeOutputFile(stream_, filename);
 }
 
 void
@@ -345,12 +345,6 @@ WriteSdc::openFile(std::string_view filename,
   stream_ = gzopen(filename_str.c_str(), gzip ? "wb" : "wT");
   if (stream_ == nullptr)
     throw FileNotWritable(filename);
-}
-
-void
-WriteSdc::closeFile()
-{
-  gzclose(stream_);
 }
 
 void
@@ -1466,22 +1460,15 @@ void
 WriteSdc::writeDataCheck(DataCheck *check) const
 {
   for (auto setup_hold : SetupHold::range()) {
-    float margin;
-    bool one_value;
-    check->marginIsOneValue(setup_hold, margin, one_value);
-    if (one_value)
+    if (auto margin = check->marginIsOneValue(setup_hold))
       writeDataCheck(check, RiseFallBoth::riseFall(),
-                     RiseFallBoth::riseFall(), setup_hold, margin);
+                     RiseFallBoth::riseFall(), setup_hold, *margin);
     else {
       for (auto from_rf : RiseFall::range()) {
         for (auto to_rf : RiseFall::range()) {
-          float margin;
-          bool margin_exists;
-          check->margin(from_rf, to_rf, setup_hold, margin, margin_exists);
-          if (margin_exists) {
+          if (auto margin = check->margin(from_rf, to_rf, setup_hold))
             writeDataCheck(check, from_rf->asRiseFallBoth(),
-                           to_rf->asRiseFallBoth(), setup_hold, margin);
-          }
+                           to_rf->asRiseFallBoth(), setup_hold, *margin);
         }
       }
     }
@@ -1961,9 +1948,7 @@ WriteSdc::writeDriveResistances() const
     if (drive) {
       for (auto rf : RiseFall::range()) {
         if (drive->driveResistanceMinMaxEqual(rf)) {
-          float res;
-          bool exists;
-          drive->driveResistance(rf, MinMax::max(), res, exists);
+          float res = *drive->driveResistance(rf, MinMax::max());
           sta::print(stream_, "set_drive {} ",
                     riseFallFlag(rf));
           writeResistance(res);
@@ -1973,14 +1958,11 @@ WriteSdc::writeDriveResistances() const
         }
         else {
           for (auto min_max : MinMax::range()) {
-            float res;
-            bool exists;
-            drive->driveResistance(rf, min_max, res, exists);
-            if (exists) {
+            if (auto res = drive->driveResistance(rf, min_max)) {
               sta::print(stream_, "set_drive {} {} ",
                          riseFallFlag(rf),
                          minMaxFlag(min_max));
-              writeResistance(res);
+              writeResistance(*res);
               sta::print(stream_, " ");
               writeGetPort(port);
               sta::print(stream_, "\n");
@@ -2833,28 +2815,28 @@ WriteSdc::writeGetPins(const PinSet *pins,
                        bool map_hpin_to_drvr) const
 {
   if (map_hpins_) {
-    PinSet leaf_pins(network_);;
+    PinSet leaf_pins(network_);
     for (const Pin *pin : *pins) {
       if (network_->isHierarchical(pin)) {
         if (map_hpin_to_drvr)
-          findLeafDriverPins(const_cast<Pin*>(pin), network_, &leaf_pins);
+          leaf_pins.merge(findLeafDriverPins(pin, network_));
         else
-          findLeafLoadPins(const_cast<Pin*>(pin), network_, &leaf_pins);
+          leaf_pins.merge(findLeafLoadPins(pin, network_));
       }
       else
         leaf_pins.insert(pin);
     }
     PinSeq pins1 = sortByPathName(&leaf_pins, sdc_network_);
-    writeGetPins1(&pins1);
+    writeGetPins(&pins1);
   }
   else {
     PinSeq pins1 = sortByPathName(pins, sdc_network_);
-    writeGetPins1(&pins1);
+    writeGetPins(&pins1);
   }
 }
 
 void
-WriteSdc::writeGetPins1(PinSeq *pins) const
+WriteSdc::writeGetPins(PinSeq *pins) const
 {
   bool multiple = pins->size() > 1;
   if (multiple)
@@ -2883,10 +2865,13 @@ void
 WriteSdc::writeGetPin(const Pin *pin,
                       bool map_hpin_to_drvr) const
 {
-  if (map_hpins_ && network_->isHierarchical(pin)) {
-    PinSet pins(network_);
-    pins.insert(const_cast<Pin*>(pin));
-    writeGetPins(&pins, map_hpin_to_drvr);
+  if (map_hpins_
+      && network_->isHierarchical(pin)) {
+    PinSet leaf_pins = map_hpin_to_drvr
+      ? findLeafDriverPins(pin, network_)
+      : findLeafLoadPins(pin, network_);
+    PinSeq pins1 = sortByPathName(&leaf_pins, sdc_network_);
+    writeGetPins(&pins1);
   }
   else
     writeGetPin(pin);

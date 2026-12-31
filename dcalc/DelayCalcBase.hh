@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <utility>
+
 #include "ArcDelayCalc.hh"
 
 namespace sta {
@@ -68,20 +70,19 @@ public:
 protected:
   // Find the liberty library to use for logic/slew thresholds.
   LibertyLibrary *thresholdLibrary(const Pin *load_pin);
-  // Adjust load_delay and load_slew from driver thresholds to load thresholds.
-  void thresholdAdjust(const Pin *load_pin,
-                       const LibertyLibrary *drvr_library,
-                       const RiseFall *rf,
-                       double &wire_delay,
-                       double &load_slew);
-  // Helper function for input ports driving dspf parasitic.
-  void dspfWireDelaySlew(const Pin *load_pin,
-                         const RiseFall *rf,
-                         double drvr_slew,
-                         float elmore,
-                         // Return values.
-                         double &wire_delay,
-                         double &load_slew);
+  // Returns {wire_delay, load_slew} adjusted from driver to load thresholds.
+  std::pair<double, double>
+  thresholdAdjust(const Pin *load_pin,
+                  const LibertyLibrary *drvr_library,
+                  const RiseFall *rf,
+                  double wire_delay,
+                  double load_slew);
+  // Returns {wire_delay, load_slew} for an input port driving DSPF parasitics.
+  std::pair<double, double>
+  dspfWireDelaySlew(const Pin *load_pin,
+                    const RiseFall *rf,
+                    double drvr_slew,
+                    float elmore);
   const Pvt *pinPvt(const Pin *pin,
                     const Scene *scene,
                     const MinMax *min_max);

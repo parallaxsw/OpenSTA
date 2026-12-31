@@ -47,29 +47,37 @@ using ParasiticNodeSet = std::set<ParasiticNode *>;
 class ReduceToPi : public StaState
 {
 public:
+  struct PiModel
+  {
+    float c2;
+    float rpi;
+    float c1;
+  };
+
   ReduceToPi(StaState *sta);
-  void reduceToPi(const Parasitic *parasitic_network,
-                  const Pin *drvr_pin,
-                  ParasiticNode *drvr_node,
-                  float coupling_cap_factor,
-                  const RiseFall *rf,
-                  const Scene *scene,
-                  const MinMax *min_max,
-                  float &c2,
-                  float &rpi,
-                  float &c1);
+  PiModel
+  reduceToPi(const Parasitic *parasitic_network,
+             ParasiticNode *drvr_node,
+             float coupling_cap_factor,
+             const RiseFall *rf,
+             const Scene *scene,
+             const MinMax *min_max);
   bool pinCapsOneValue() { return pin_caps_one_value_; }
 
 protected:
-  void reducePiDfs(const Pin *drvr_pin,
-                   ParasiticNode *node,
-                   ParasiticResistor *from_res,
-                   double src_resistance,
-                   double &y1,
-                   double &y2,
-                   double &y3,
-                   double &dwn_cap,
-                   double &max_resistance);
+  struct PiDfsResult
+  {
+    double y1;
+    double y2;
+    double y3;
+    double dwn_cap;
+    double max_resistance;
+  };
+
+  PiDfsResult
+  reducePiDfs(ParasiticNode *node,
+              ParasiticResistor *from_res,
+              double src_resistance);
   void visit(ParasiticNode *node);
   bool isVisited(ParasiticNode *node);
   void leave(ParasiticNode *node);
@@ -82,7 +90,7 @@ protected:
 
   Parasitics *parasitics_;
   bool includes_pin_caps_;
-  float coupling_cap_multiplier_ {1.0};
+  float coupling_cap_multiplier_ = 1.0;
   const RiseFall *rf_ {nullptr};
   const Scene *scene_ {nullptr};
   const MinMax *min_max_ {nullptr};
@@ -92,7 +100,7 @@ protected:
   ParasiticNodeSet visited_nodes_;
   ParasiticNodeValueMap node_values_;
   ParasiticResistorSet loop_resistors_;
-  bool pin_caps_one_value_ {true};
+  bool pin_caps_one_value_ = true;
 };
 
 ReduceToPi::ReduceToPi(StaState *sta) :
@@ -104,31 +112,26 @@ ReduceToPi::ReduceToPi(StaState *sta) :
 // Interconnect for Accurate Delay Estimation", Peter O'Brien and
 // Thomas Savarino, Proceedings of the 1989 Design Automation
 // Conference.
-void
+ReduceToPi::PiModel
 ReduceToPi::reduceToPi(const Parasitic *parasitic_network,
-                       const Pin *drvr_pin,
                        ParasiticNode *drvr_node,
                        float coupling_cap_factor,
                        const RiseFall *rf,
                        const Scene *scene,
-                       const MinMax *min_max,
-                       float &c2,
-                       float &rpi,
-                       float &c1)
+                       const MinMax *min_max)
 {
   coupling_cap_multiplier_ = coupling_cap_factor;
   rf_ = rf;
   scene_ = scene;
   min_max_ = min_max;
   parasitics_ = scene_->parasitics(min_max);
-  includes_pin_caps_ = parasitics_->includesPinCaps(parasitic_network),
+  includes_pin_caps_ = parasitics_->includesPinCaps(parasitic_network);
   resistor_map_ = parasitics_->parasiticNodeResistorMap(parasitic_network);
   capacitor_map_ = parasitics_->parasiticNodeCapacitorMap(parasitic_network);
 
-  double y1, y2, y3, dcap;
-  double max_resistance = 0.0;
-  reducePiDfs(drvr_pin, drvr_node, nullptr, 0.0,
-              y1, y2, y3, dcap, max_resistance);
+  auto [y1, y2, y3, dwn_cap, max_resistance] = reducePiDfs(drvr_node, nullptr, 0.0);
+  PiModel model;
+  auto &[c2, rpi, c1] = model;
 
   if (y2 == 0.0 && y3 == 0.0) {
     // Capacitive load.
@@ -144,31 +147,27 @@ ReduceToPi::reduceToPi(const Parasitic *parasitic_network,
   debugPrint(debug_, "parasitic_reduce", 2,
              " Pi model c2={:.3g} rpi={:.3g} c1={:.3g} max_r={:.3g}",
              c2, rpi, c1, max_resistance);
+  return model;
 }
 
 // Find admittance moments.
-void
-ReduceToPi::reducePiDfs(const Pin *drvr_pin,
-                        ParasiticNode *node,
+ReduceToPi::PiDfsResult
+ReduceToPi::reducePiDfs(ParasiticNode *node,
                         ParasiticResistor *from_res,
-                        double src_resistance,
-                        double &y1,
-                        double &y2,
-                        double &y3,
-                        double &dwn_cap,
-                        double &max_resistance)
+                        double src_resistance)
 {
   double coupling_cap = 0.0;
   ParasiticCapacitorSeq &capacitors = capacitor_map_[node];
   for (ParasiticCapacitor *capacitor : capacitors)
     coupling_cap += parasitics_->value(capacitor);
 
-  dwn_cap = parasitics_->nodeGndCap(node)
+  double dwn_cap = parasitics_->nodeGndCap(node)
     + coupling_cap * coupling_cap_multiplier_
     + pinCapacitance(node);
-  y1 = dwn_cap;
-  y2 = y3 = 0.0;
-  max_resistance = std::max(max_resistance, src_resistance);
+  double y1 = dwn_cap;
+  double y2 = 0.0;
+  double y3 = 0.0;
+  double max_resistance = std::max(0.0, src_resistance);
 
   visit(node);
   ParasiticResistorSeq &resistors = resistor_map_[node];
@@ -186,15 +185,15 @@ ReduceToPi::reducePiDfs(const Pin *drvr_pin,
         }
         else {
           double r = parasitics_->value(resistor);
-          double yd1, yd2, yd3, dcap;
-          reducePiDfs(drvr_pin, onode, resistor, src_resistance + r,
-                      yd1, yd2, yd3, dcap, max_resistance);
+          auto [yd1, yd2, yd3, dcap, child_max_resistance]
+            = reducePiDfs(onode, resistor, src_resistance + r);
           // Rule 3.  Upstream traversal of a series resistor.
           // Rule 4.  Parallel admittances add.
           y1 += yd1;
           y2 += yd2 - r * yd1 * yd1;
           y3 += yd3 - 2 * r * yd1 * yd2 + r * r * yd1 * yd1 * yd1;
           dwn_cap += dcap;
+          max_resistance = std::max(max_resistance, child_max_resistance);
         }
       }
     }
@@ -205,6 +204,7 @@ ReduceToPi::reducePiDfs(const Pin *drvr_pin,
   debugPrint(debug_, "parasitic_reduce", 3,
              " node {} y1={:.3g} y2={:.3g} y3={:.3g} cap={:.3g}",
              parasitics_->name(node), y1, y2, y3, dwn_cap);
+  return {y1, y2, y3, dwn_cap, max_resistance};
 }
 
 float
@@ -329,9 +329,8 @@ ReduceToPiElmore::makePiElmore(const Parasitic *parasitic_network,
                                const Scene *scene,
                                const MinMax *min_max)
 {
-  float c2, rpi, c1;
-  reduceToPi(parasitic_network, drvr_pin, drvr_node, coupling_cap_factor,
-             rf, scene, min_max, c2, rpi, c1);
+  auto [c2, rpi, c1] = reduceToPi(parasitic_network, drvr_node, coupling_cap_factor,
+                                  rf, scene, min_max);
   Parasitic *pi_elmore = parasitics_->makePiElmore(drvr_pin, rf, min_max,
                                                    c2, rpi, c1);
   parasitics_->setIsReducedParasiticNetwork(pi_elmore, true);
@@ -467,10 +466,8 @@ ReduceToPiPoleResidue2::makePiPoleResidue2(const Parasitic *parasitic_network,
                                            const Scene *scene,
                                            const MinMax *min_max)
 {
-  float c2, rpi, c1;
-  reduceToPi(parasitic_network, drvr_pin, drvr_node,
-             coupling_cap_factor, rf, scene, min_max,
-             c2, rpi, c1);
+  auto [c2, rpi, c1] = reduceToPi(parasitic_network, drvr_node, coupling_cap_factor,
+                                  rf, scene, min_max);
   Parasitic *pi_pole_residue = parasitics_->makePiPoleResidue(drvr_pin,
                                                               rf, min_max,
                                                               c2, rpi, c1);

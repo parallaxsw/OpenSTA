@@ -101,7 +101,7 @@ private:
   PathExpanded path_expanded_;
   PathStages stages_;
   // Input clock waveform cycles.
-  int clk_cycle_count_{3};
+  int clk_cycle_count_ = 3;
 
   InstanceSet written_insts_;
 

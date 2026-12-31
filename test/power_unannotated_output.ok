@@ -1,0 +1,6 @@
+r1/Z 1.00000e+07 0.500 input
+u1/Y 1.00000e+07 0.500 propagated
+r1/QM 1.00000e+07 0.500 input
+r1/Q 4.00000e+07 0.250 propagated
+r2/Q 4.00000e+07 0.250 propagated
+r3/SO 1.00000e+07 0.500 input

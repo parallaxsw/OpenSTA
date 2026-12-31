@@ -28,6 +28,7 @@
 #include <cmath>
 #include <set>
 #include <string_view>
+#include <utility>
 
 #include "ArcDelayCalc.hh"
 #include "Bfs.hh"
@@ -302,8 +303,8 @@ public:
 protected:
   GraphDelayCalc *graph_delay_calc_;
   ArcDelayCalc *arc_delay_calc_{nullptr};
-  unsigned dcalc_edge_count_{0};
-  unsigned dcalc_check_count_{0};
+  unsigned dcalc_edge_count_ = 0;
+  unsigned dcalc_check_count_ = 0;
 };
 
 FindVertexDelays::FindVertexDelays(GraphDelayCalc *graph_delay_calc) :
@@ -441,17 +442,16 @@ GraphDelayCalc::seedDrvrSlew(Vertex *drvr_vertex,
           drive = sdc->findInputDrive(port);
         }
         if (drive) {
-          const LibertyCell *drvr_cell;
-          const LibertyPort *from_port, *to_port;
-          const DriveCellSlews *from_slews;
-          drive->driveCell(rf, min_max, drvr_cell, from_port,
-                           from_slews, to_port);
-          if (drvr_cell) {
+          const InputDriveCell *drive_cell = drive->driveCell(rf, min_max);
+          if (drive_cell && drive_cell->cell()) {
+            const LibertyCell *drvr_cell = drive_cell->cell();
+            const LibertyPort *from_port = drive_cell->fromPort();
+            const LibertyPort *to_port = drive_cell->toPort();
             if (from_port == nullptr)
               from_port = driveCellDefaultFromPort(drvr_cell, to_port);
             findInputDriverDelay(drvr_cell, drvr_pin, drvr_vertex, rf,
-                                 from_port, from_slews, to_port, scene, min_max,
-                                 arc_delay_calc);
+                                 from_port, &drive_cell->fromSlews(), to_port,
+                                 scene, min_max, arc_delay_calc);
           }
           else
             seedNoDrvrCellSlew(drvr_vertex, drvr_pin, rf, drive, scene, min_max,
@@ -475,29 +475,22 @@ GraphDelayCalc::seedNoDrvrCellSlew(Vertex *drvr_vertex,
 {
   DcalcAPIndex ap_index = scene->dcalcAnalysisPtIndex(min_max);
   Slew slew = default_slew;
-  float drive_slew;
-  bool exists;
-  drive->slew(rf, min_max, drive_slew, exists);
-  if (exists)
-    slew = drive_slew;
-  else {
+  if (auto drive_slew = drive->slew(rf, min_max))
+    slew = *drive_slew;
+  else if (bidirectDrvrSlewFromLoad(drvr_pin)) {
     // Top level bidirect driver uses load slew unless
     // bidirect instance paths are disabled.
-    if (bidirectDrvrSlewFromLoad(drvr_pin)) {
-      Vertex *load_vertex = graph_->pinLoadVertex(drvr_pin);
-      slew = graph_->slew(load_vertex, rf, ap_index);
-    }
+    Vertex *load_vertex = graph_->pinLoadVertex(drvr_pin);
+    slew = graph_->slew(load_vertex, rf, ap_index);
   }
   Delay drive_delay = delay_zero;
-  float drive_res;
-  drive->driveResistance(rf, min_max, drive_res, exists);
   const Parasitic *parasitic;
   float load_cap;
   parasiticLoad(drvr_pin, rf, scene, min_max, nullptr, arc_delay_calc,
                 load_cap, parasitic);
-  if (exists) {
-    drive_delay = load_cap * drive_res;
-    slew = load_cap * drive_res;
+  if (auto drive_res = drive->driveResistance(rf, min_max)) {
+    drive_delay = load_cap * *drive_res;
+    slew = drive_delay;
   }
   annotateVertexSlew(drvr_vertex, rf, scene, min_max, slew);
   const LoadPinIndexMap load_pin_index_map = makeLoadPinIndexMap(drvr_vertex);
@@ -1169,14 +1162,9 @@ GraphDelayCalc::makeDcalcArgs(Vertex *drvr_vertex,
 {
   ArcDcalcArgSeq dcalc_args;
   for (Vertex *drvr_vertex1 : multi_drvr->drvrs()) {
-    Edge *edge1 = nullptr;
-    const TimingArc *arc1 = nullptr;
-    if (drvr_vertex1 == drvr_vertex) {
-      edge1 = edge;
-      arc1 = arc;
-    }
-    else
-      findParallelEdge(drvr_vertex1, arc, edge1, arc1);
+    auto [edge1, arc1] = drvr_vertex1 == drvr_vertex
+      ? std::pair{edge, arc}
+      : findParallelEdge(drvr_vertex1, arc);
     // Shockingly one fpga vendor connects outputs with no timing arcs together.
     if (edge1) {
       Vertex *from_vertex = edge1->from(graph_);
@@ -1197,44 +1185,34 @@ GraphDelayCalc::makeDcalcArgs(Vertex *drvr_vertex,
   return dcalc_args;
 }
 
-// Find an edge/arc for parallel driver vertex to go along with the
-// primary driver drvr_edge/drvr_arc.
-void
+std::pair<Edge *, const TimingArc *>
 GraphDelayCalc::findParallelEdge(Vertex *vertex,
-                                 const TimingArc *drvr_arc,
-                                 // Return values.
-                                 Edge *&edge,
-                                 const TimingArc *&arc)
+                                 const TimingArc *drvr_arc)
 {
   LibertyCell *drvr_cell = drvr_arc->from()->libertyCell();
   LibertyCell *vertex_cell = network_->libertyCell(network_->instance(vertex->pin()));
+  VertexInEdgeIterator edge_iter(vertex, graph_);
   if (vertex_cell == drvr_cell) {
     // Homogeneous drivers.
-    arc = drvr_arc;
-    VertexInEdgeIterator edge_iter(vertex, graph_);
     while (edge_iter.hasNext()) {
-      edge = edge_iter.next();
-      if (edge->timingArcSet() == arc->set()
+      Edge *edge = edge_iter.next();
+      if (edge->timingArcSet() == drvr_arc->set()
           && !edge->isBidirectInstPath())
-        return;
+        return {edge, drvr_arc};
     }
   }
   else {
-    VertexInEdgeIterator edge_iter(vertex, graph_);
     while (edge_iter.hasNext()) {
-      edge = edge_iter.next();
+      Edge *edge = edge_iter.next();
       for (TimingArc *arc1 : edge->timingArcSet()->arcs()) {
         if (arc1->fromEdge() == drvr_arc->fromEdge()
             && arc1->toEdge() == drvr_arc->toEdge()
-            && !edge->isBidirectInstPath()) {
-          arc = arc1;
-          return;
-        }
+            && !edge->isBidirectInstPath())
+          return {edge, arc1};
       }
     }
   }
-  edge = nullptr;
-  arc = nullptr;
+  return {nullptr, nullptr};
 }
 
 static TimingArc *
@@ -1901,40 +1879,43 @@ GraphDelayCalc::reportDelayCalc(const Edge *edge,
 
 ////////////////////////////////////////////////////////////////
 
-void
+std::optional<float>
 GraphDelayCalc::minPeriod(const Pin *pin,
-                          const Scene *scene,
-                          // Return values.
-                          float &min_period,
-                          bool &exists)
+                          const Scene *scene)
 {
-  exists = false;
+  bool exists = false;
+  float min_period = MinMax::min()->initValue();
   const MinMax *min_max = MinMax::max();
   const DcalcAPIndex dcalc_ap_index = scene->dcalcAnalysisPtIndex(min_max);
-  // Sdf annotation.
-  float min_period1 = 0.0;
-  bool exists1 = false;
-  graph_->periodCheckAnnotation(pin, dcalc_ap_index, min_period, exists);
-  if (exists1
-      && (!exists || min_period1 < min_period)) {
-    min_period = min_period1;
-    exists = true;
-  }
-  if (!exists) {
-    // Liberty timing group timing_type minimum_period.
-    Vertex *vertex = graph_->pinLoadVertex(pin);
-    Edge *edge;
-    TimingArc *arc;
-    graph_->minPeriodArc(vertex, RiseFall::rise(), edge, arc);
-    if (edge) {
-      exists = true;
-      min_period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
+  const Mode *mode = scene->mode();
+  const Sdc *sdc = mode->sdc();
+  const Sim *sim = mode->sim();
+  Vertex *vertex = graph_->pinLoadVertex(pin);
+  // Look for a period timing arc from/to the pin.
+  if (vertex) {
+    VertexOutEdgeIterator edges(vertex, graph_);
+    while (edges.hasNext()) {
+      Edge *edge = edges.next();
+      if (edge->role() == TimingRole::period()
+          && !sim->isDisabledCond(edge)
+          && !sdc->isDisabledConstraint(edge)) {
+        // The clock period must satisfy every enabled check.
+        for (const TimingArc *arc : edge->timingArcSet()->arcs()) {
+          float period = delayAsFloat(graph_->arcDelay(edge, arc, dcalc_ap_index));
+          if (!exists
+              || period > min_period) {
+            min_period = period;
+            exists = true;
+          }
+        }
+      }
     }
   }
   if (!exists) {
     // Liberty port min_period attribute.
     LibertyPort *port = network_->libertyPort(pin);
     if (port) {
+      auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
       Instance *inst = network_->instance(pin);
       for (const Mode *mode : modes_) {
         const Sdc *sdc = mode->sdc();
@@ -1943,14 +1924,25 @@ GraphDelayCalc::minPeriod(const Pin *pin,
         float min_period1 = 0.0;
         bool exists1 = false;
         port->minPeriod(op_cond, pvt, min_period1, exists1);
-        if (exists1 
-            && (!exists || min_period1 < min_period)) {
-          min_period = min_period1;
-          exists = true;
+        if (exists1) {
+          if (annotation) {
+            min_period = *annotation;
+            exists = true;
+            break;
+          }
+          if (!exists
+              || min_period1 < min_period) {
+            min_period = min_period1;
+            exists = true;
+          }
         }
       }
     }
   }
+  if (exists)
+    return min_period;
+  else
+    return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////

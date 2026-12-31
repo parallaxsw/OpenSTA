@@ -406,12 +406,8 @@ VisitPathEnds::visitGatedClkEnd(const Pin *pin,
     const Mode *mode = scene->mode();
     GatedClk *gated_clk = search_->gatedClk();
     Clock *src_clk = src_clk_edge->clock();
-    bool is_gated_clk_enable;
-    const Pin *clk_pin;
-    LogicValue logic_active_value;
-    gated_clk->isGatedClkEnable(vertex, mode,
-                                is_gated_clk_enable, clk_pin, logic_active_value);
-    if (is_gated_clk_enable) {
+    if (auto gated_enable = gated_clk->isGatedClkEnable(vertex, mode)) {
+      auto [clk_pin, logic_active_value] = *gated_enable;
       const MinMax *min_max = path->minMax(this);
       const MinMax *tgt_min_max = path->tgtClkMinMax(this);
       Vertex *clk_vertex = graph_->pinLoadVertex(clk_pin);
@@ -526,10 +522,7 @@ VisitPathEnds::visitDataCheckEnd(const Pin *pin,
         const Pin *from_pin = check->from();
         Vertex *from_vertex = graph_->pinLoadVertex(from_pin);
         for (auto from_rf : RiseFall::range()) {
-          float margin;
-          bool margin_exists;
-          check->margin(from_rf, end_rf, min_max, margin, margin_exists);
-          if (margin_exists)
+          if (check->margin(from_rf, end_rf, min_max))
             visitDataCheckEnd1(check, pin, path, src_clk, end_rf,
                                min_max, from_pin, from_vertex,
                                from_rf, filtered, visitor, is_constrained);

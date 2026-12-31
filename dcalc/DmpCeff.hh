@@ -37,6 +37,8 @@ namespace sta {
 
 class GateTableModel;
 
+using DmpEqnResult = std::pair<Eigen::Vector3d, Eigen::Matrix3d>;
+
 // Base class for Dartu/Menezes/Pileggi algorithm.
 // Derived classes handle different cases of zero values in the Pi model.
 class DmpAlg : public StaState
@@ -62,10 +64,10 @@ public:
                                                   double elmore);
   double ceff() { return ceff_; }
 
-  virtual void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) = 0;
+  // Returns {fvec, fjac}: residuals and Jacobian evaluated at x.
+  // x is an in/out parameter; a model may adjust it before evaluation.
+  virtual DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) = 0;
   // Output response to vs(t) ramp driving pi model load (vo, dvo_dt).
   std::pair<double, double> Vo(double t);
   // Load response to driver waveform (vl, dvl/dt).
@@ -129,9 +131,9 @@ protected:
   const Pvt *pvt_;
   const GateTableModel *gate_model_;
   double in_slew_;
-  double c2_{0.0};
-  double rpi_{0.0};
-  double c1_{0.0};
+  double c2_ = 0.0;
+  double rpi_ = 0.0;
+  double c1_ = 0.0;
 
   double rd_;
   // Logic threshold (percentage of supply voltage).
@@ -195,10 +197,9 @@ public:
   std::pair<double, double> gateDelaySlew() override;
   std::pair<double, double> loadDelaySlew(const Pin *,
                                            double elmore) override;
-  void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) override;
+  // Returns {fvec, fjac}, both zero, and leaves x unchanged.
+  DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) override;
 
 protected:
   double voCrossingUpperBound() override;
@@ -223,10 +224,9 @@ public:
             double rpi,
             double c1) override;
   std::pair<double, double> gateDelaySlew() override;
-  void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) override;
+  // Returns {fvec, fjac}: residuals and Jacobian. Leaves x unchanged.
+  DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) override;
 
 protected:
   double voCrossingUpperBound() override;
@@ -241,19 +241,19 @@ private:
                   double ceff);
 
   // Poles/zero.
-  double p1_{0.0};
-  double p2_{0.0};
-  double z1_{0.0};
+  double p1_ = 0.0;
+  double p2_ = 0.0;
+  double z1_ = 0.0;
   // Residues.
-  double k0_{0.0};
-  double k1_{0.0};
-  double k2_{0.0};
-  double k3_{0.0};
-  double k4_{0.0};
+  double k0_ = 0.0;
+  double k1_ = 0.0;
+  double k2_ = 0.0;
+  double k3_ = 0.0;
+  double k4_ = 0.0;
   // Ipi coefficients.
-  double A_{0.0};
-  double B_{0.0};
-  double D_{0.0};
+  double A_ = 0.0;
+  double B_ = 0.0;
+  double D_ = 0.0;
 };
 
 // Capacitive load, so Ceff is known.
@@ -262,10 +262,9 @@ class DmpOnePole : public DmpAlg
 {
 public:
   DmpOnePole(StaState *sta);
-  void
-  evalDmpEqns(Eigen::Vector3d &x,
-              Eigen::Vector3d &fvec,
-              Eigen::Matrix3d &fjac) override;
+  // Returns {fvec, fjac}: residuals and Jacobian after adjusting dt in x if needed.
+  DmpEqnResult
+  evalDmpEqns(Eigen::Vector3d &x) override;
 
 protected:
   double voCrossingUpperBound() override;
@@ -296,13 +295,13 @@ protected:
 
 private:
   // Pole/zero.
-  double p1_{0.0};
-  double z1_{0.0};
+  double p1_ = 0.0;
+  double z1_ = 0.0;
   // Residues.
-  double k0_{0.0};
-  double k1_{0.0};
-  double k2_{0.0};
-  double k3_{0.0};
+  double k0_ = 0.0;
+  double k1_ = 0.0;
+  double k2_ = 0.0;
+  double k3_ = 0.0;
 };
 
 // Delay calculator using Dartu/Menezes/Pileggi effective capacitance

@@ -24,6 +24,8 @@
 
 #include "DmpDelayCalc.hh"
 
+#include <tuple>
+
 #include "DmpCeff.hh"
 #include "GraphDelayCalc.hh"
 #include "Liberty.hh"
@@ -101,8 +103,9 @@ DmpCeffElmoreDelayCalc::inputPortDelay(const Pin *,
       parasitics->findElmore(parasitic, load_pin, elmore, elmore_exists);
     if (elmore_exists)
       // Input port with no external driver.
-      dspfWireDelaySlew(load_pin, rf, in_slew, elmore, wire_delay, load_slew);
-    thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+      std::tie(wire_delay, load_slew) = dspfWireDelaySlew(load_pin, rf, in_slew, elmore);
+    std::tie(wire_delay, load_slew) = thresholdAdjust(load_pin, drvr_library,
+                                                      rf, wire_delay, load_slew);
     dcalc_result.setWireDelay(load_idx, wire_delay);
     dcalc_result.setLoadSlew(load_idx, load_slew);
   }
@@ -131,7 +134,8 @@ DmpCeffElmoreDelayCalc::loadDelaySlew(const Pin *load_pin,
       load_slew = r->second;
     }
   }
-  thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+  std::tie(wire_delay, load_slew)
+    = thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
 }
 
 ////////////////////////////////////////////////////////////////
@@ -199,11 +203,11 @@ private:
                   double tt,
                   double y_tt);
 
-  bool parasitic_is_pole_residue_{false};
-  float vth_{0.0F};
-  float vl_{0.0F};
-  float vh_{0.0F};
-  float slew_derate_{0.0F};
+  bool parasitic_is_pole_residue_ = false;
+  float vth_ = 0.0F;
+  float vl_ = 0.0F;
+  float vh_ = 0.0F;
+  float slew_derate_ = 0.0F;
 };
 
 ArcDelayCalc *
@@ -305,8 +309,9 @@ DmpCeffTwoPoleDelayCalc::inputPortDelay(const Pin *,
               && residue1.imag() == 0.0) {
             float p1 = pole1.real();
             float elmore = 1.0F / p1;
-            dspfWireDelaySlew(load_pin, rf, in_slew, elmore, wire_delay, load_slew);
-            thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+            const auto [delay, slew] = dspfWireDelaySlew(load_pin, rf, in_slew, elmore);
+            std::tie(wire_delay, load_slew)
+              = thresholdAdjust(load_pin, drvr_library, rf, delay, slew);
           }
         }
       }
@@ -375,7 +380,8 @@ DmpCeffTwoPoleDelayCalc::loadDelaySlew(const Pin *load_pin,
       }
     }
   }
-  thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+  std::tie(wire_delay, load_slew)
+    = thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
 }
 
 void

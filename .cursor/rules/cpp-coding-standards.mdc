@@ -14,9 +14,11 @@ alwaysApply: true
 
 ## Line Width
 
-- **Keep lines under 90 characters** to match `.clang-format` (ColumnLimit: 90).
-- Only break a line when it would exceed 90 characters, except for complex conditions as described below.
-- When a break is needed, break at logical points: after commas, before operators. Keep the first argument on the same line as the opening paren (do not break immediately after an opening paren).
+- **Keep lines under 90 characters.**
+- Only break a line when it would exceed 90 characters, except for function
+  parameter lists and complex conditions as described below.
+- When a break is needed, break at logical points: after commas, before operators.
+  Keep the first argument of a call on the same line as the opening paren.
 - Keep complex conditions (such as those mixing `&&` and `||`) multiline even
   when they fit on one line. Start continuation lines with the logical operator.
   At each nesting level, align the operator with the first operand at that level.
@@ -41,7 +43,18 @@ if (vertex->isRoot()
 Apply these on every edit, including a one-line change inside an existing function.
 
 - Use `#pragma once` for header guards.
-- Return type on the line before the function name; arguments on separate lines when long.
+- Put the return type on the line before the function name.
+- In function declarations and definitions, put one parameter per line even
+  when the full list fits. Keep the first parameter next to `(` and align
+  subsequent parameters under it. Short function calls may keep their
+  arguments on one line.
+
+```cpp
+PinSet
+findLeafLoadPins(const Pin *pin,
+                 const Network *network);
+```
+
 - Braces follow the number of statements, not the number of lines. A single statement has no braces, even when that statement is wrapped. Use braces only when the body has more than one statement. `else` follows the same rule.
 
 ```cpp

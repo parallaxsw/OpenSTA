@@ -73,11 +73,13 @@ protected:
   std::string msg_;
 };
 
-// Failure opening filename for writing.
+// Failure opening, writing or closing an output file.
 class FileNotWritable : public Exception
 {
 public:
   explicit FileNotWritable(std::string_view filename);
+  FileNotWritable(std::string_view filename,
+                  std::string_view reason);
   const char *what() const noexcept override;
 
 protected:

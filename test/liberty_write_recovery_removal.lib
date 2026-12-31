@@ -1,0 +1,44 @@
+library (liberty_write_recovery_removal) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  capacitive_load_unit (1,ff);
+  pulling_resistance_unit : "1kohm";
+  cell (DFFR) {
+    ff (IQ, IQN) {
+      next_state : "D";
+      clocked_on : "CK";
+      clear : "!RN";
+    }
+    pin (CK) {
+      direction : input;
+      clock : true;
+      capacitance : 1.0;
+    }
+    pin (D) {
+      direction : input;
+      capacitance : 1.0;
+    }
+    pin (RN) {
+      direction : input;
+      capacitance : 1.0;
+      timing () {
+        related_pin : "CK";
+        timing_type : recovery_rising;
+        rise_constraint (scalar) { values ("0.05"); }
+        fall_constraint (scalar) { values ("0.05"); }
+      }
+      timing () {
+        related_pin : "CK";
+        timing_type : removal_rising;
+        rise_constraint (scalar) { values ("0.05"); }
+        fall_constraint (scalar) { values ("0.05"); }
+      }
+    }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+    }
+  }
+}

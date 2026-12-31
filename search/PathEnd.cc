@@ -1208,27 +1208,19 @@ PathEndLatchCheck::targetClkOffset(const StaState *sta) const
 Required
 PathEndLatchCheck::requiredTime(const StaState *sta) const
 {
-  Required required;
-  Arrival borrow, adjusted_data_arrival, time_given_to_startpoint;
   Latches *latches = sta->latches();
-  latches->latchRequired(path_, targetClkPath(), latchDisable(),
-                         mcp_, path_delay_, src_clk_arrival_, margin(sta),
-                         required, borrow, adjusted_data_arrival,
-                         time_given_to_startpoint);
-  return required;
+  auto timing = latches->latchRequired(path_, targetClkPath(), latchDisable(),
+                                       mcp_, path_delay_, src_clk_arrival_, margin(sta));
+  return timing.required;
 }
 
 Arrival
 PathEndLatchCheck::borrow(const StaState *sta) const
 {
   Latches *latches = sta->latches();
-  Required required;
-  Arrival  borrow, adjusted_data_arrival, time_given_to_startpoint;
-  latches->latchRequired(path_, targetClkPath(), latchDisable(),
-                         mcp_, path_delay_, src_clk_arrival_, margin(sta),
-                         required, borrow, adjusted_data_arrival,
-                         time_given_to_startpoint);
-  return borrow;
+  auto timing = latches->latchRequired(path_, targetClkPath(), latchDisable(),
+                                       mcp_, path_delay_, src_clk_arrival_, margin(sta));
+  return timing.borrow;
 }
 
 void 
@@ -1240,10 +1232,12 @@ PathEndLatchCheck::latchRequired(const StaState *sta,
                                  Delay &time_given_to_startpoint) const
 {
   Latches *latches = sta->latches();
-  latches->latchRequired(path_, targetClkPath(), latchDisable(),
-                         mcp_, path_delay_, src_clk_arrival_, margin(sta),
-                         required, borrow, adjusted_data_arrival,
-                         time_given_to_startpoint);
+  auto timing = latches->latchRequired(path_, targetClkPath(), latchDisable(),
+                                       mcp_, path_delay_, src_clk_arrival_, margin(sta));
+  required = timing.required;
+  borrow = timing.borrow;
+  adjusted_data_arrival = timing.adjusted_data_arrival;
+  time_given_to_startpoint = timing.time_given_to_startpoint;
 }
 
 void 
@@ -1259,13 +1253,17 @@ PathEndLatchCheck::latchBorrowInfo(const StaState *sta,
                                    bool &borrow_limit_exists) const
 {
   Latches *latches = sta->latches();
-  latches->latchBorrowInfo(path_, targetClkPath(), latchDisable(),
-                           margin(sta),
-                           path_delay_ && ignoreClkLatency(sta),
-                           nom_pulse_width, open_latency,
-                           latency_diff, open_uncertainty,
-                           open_crpr, crpr_diff, max_borrow,
-                           borrow_limit_exists);
+  bool ignore_clk_latency = path_delay_ && ignoreClkLatency(sta);
+  auto info = latches->latchBorrowInfo(path_, targetClkPath(), latchDisable(),
+                                       margin(sta), ignore_clk_latency);
+  nom_pulse_width = info.nom_pulse_width;
+  open_latency = info.open_latency;
+  latency_diff = info.latency_diff;
+  open_uncertainty = info.open_uncertainty;
+  open_crpr = info.open_crpr;
+  crpr_diff = info.crpr_diff;
+  max_borrow = info.max_borrow;
+  borrow_limit_exists = info.borrow_limit_exists;
 }
 
 Arrival
@@ -1683,13 +1681,8 @@ PathEndDataCheck::requiredTimeNoCrpr(const StaState *sta) const
 ArcDelay
 PathEndDataCheck::margin(const StaState *sta) const
 {
-  float margin;
-  bool margin_exists;
-  check_->margin(data_clk_path_->transition(sta),
-                 path_->transition(sta),
-                 path_->minMax(sta),
-                 margin, margin_exists);
-  return margin;
+  return check_->margin(data_clk_path_->transition(sta), path_->transition(sta),
+                         path_->minMax(sta)).value_or(0.0F);
 }
 
 const TimingRole *

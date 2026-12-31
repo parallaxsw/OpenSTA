@@ -26,14 +26,16 @@
 
 namespace sta {
 
-void
+std::optional<float>
 PortExtCap::pinCap(const RiseFall *rf,
-                   const MinMax *min_max,
-                   // Return values.
-                   float &cap,
-                   bool &exists) const
+                   const MinMax *min_max) const
 {
+  float cap;
+  bool exists;
   pin_cap_.value(rf, min_max, cap, exists);
+  if (exists)
+    return cap;
+  return std::nullopt;
 }
 
 void
@@ -46,14 +48,16 @@ PortExtCap::setPinCap(const Port *port,
   pin_cap_.setValue(rf, min_max, cap);
 }
 
-void
+std::optional<float>
 PortExtCap::wireCap(const RiseFall *rf,
-                    const MinMax *min_max,
-                    // Return values.
-                    float &cap,
-                    bool &exists) const
+                    const MinMax *min_max) const
 {
+  float cap;
+  bool exists;
   wire_cap_.value(rf, min_max, cap, exists);
+  if (exists)
+    return cap;
+  return std::nullopt;
 }
 
 void
@@ -76,13 +80,12 @@ PortExtCap::setFanout(const Port *port,
 }
 
 
-void
-PortExtCap::fanout(const MinMax *min_max,
-                   // Return values.
-                   int &fanout,
-                   bool &exists) const
+std::optional<int>
+PortExtCap::fanout(const MinMax *min_max) const
 {
-  fanout_.value(min_max, fanout, exists);
+  if (fanout_.hasValue(min_max))
+    return fanout_.value(min_max);
+  return std::nullopt;
 }
 
 } // namespace sta

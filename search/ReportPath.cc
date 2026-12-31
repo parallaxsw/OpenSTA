@@ -2771,13 +2771,11 @@ ReportPath::reportPath4(const Path *path,
   Edge *d_q_edge;
   expanded.latchPaths(d_path, q_path, d_q_edge);
   if (d_path) {
-    Arrival latch_time_given, latch_enable_time;
-    Path *latch_enable_path;
-    latches_->latchTimeGivenToStartpoint(d_path, q_path, d_q_edge,
-                                         latch_time_given, latch_enable_path);
+    auto [latch_time_given, latch_enable_path] =
+      latches_->latchTimeGivenToStartpoint(d_path, q_path, d_q_edge);
     if (latch_enable_path) {
       const EarlyLate *early_late = latch_enable_path->minMax(this);
-      latch_enable_time = search_->clkPathArrival(latch_enable_path);
+      Arrival latch_enable_time = search_->clkPathArrival(latch_enable_path);
       if (report_clk_path) {
         PathExpanded enable_expanded(latch_enable_path, this);
         // Report the path to the latch enable.

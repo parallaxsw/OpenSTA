@@ -3,7 +3,7 @@
 source helpers.tcl
 
 read_liberty nangate45_small.lib.gz
-read_verilog ../examples/example1.v
+read_verilog reg1_nangate45.v
 link_design top
 
 create_clock -name clk -period 10 [get_ports clk1]

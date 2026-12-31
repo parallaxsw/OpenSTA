@@ -24,6 +24,8 @@
 
 #include "FindRegister.hh"
 
+#include <utility>
+
 #include "Clock.hh"
 #include "FuncExpr.hh"
 #include "Graph.hh"
@@ -106,16 +108,15 @@ private:
                        SearchPred &clk_pred,
                        VertexSet &visited_vertices,
                        const Mode *mode);
-  void findSequential(const Pin *clk_pin,
-                      Instance *inst,
-                      LibertyCell *cell,
-                      TimingSense clk_sense,
-                      const RiseFallBoth *clk_rf,
-                      bool registers,
-                      bool latches,
-                      // Return values.
-                      bool &has_seqs,
-                      bool &matches);
+  // Returns {has_seqs, matches}.
+  std::pair<bool, bool>
+  findSequential(const Pin *clk_pin,
+                 Instance *inst,
+                 LibertyCell *cell,
+                 TimingSense clk_sense,
+                 const RiseFallBoth *clk_rf,
+                 bool registers,
+                 bool latches);
   bool findInferedSequential(LibertyCell *cell,
                              TimingSense clk_sense,
                              const RiseFallBoth *clk_rf,
@@ -205,10 +206,8 @@ FindRegVisitor::visitRegs(const Pin *clk_pin,
   LibertyCell *cell = network_->libertyCell(inst);
   if (!registers || !latches
       || clk_rf != RiseFallBoth::riseFall()) {
-    bool matches, has_seqs;
-    findSequential(clk_pin, inst, cell, clk_sense, clk_rf,
-                   registers, latches,
-                   has_seqs, matches);
+    auto [has_seqs, matches] = findSequential(clk_pin, inst, cell, clk_sense, clk_rf,
+                                              registers, latches);
     if (!has_seqs)
       matches = findInferedSequential(cell, clk_sense, clk_rf,
                                       registers, latches);
@@ -221,28 +220,22 @@ FindRegVisitor::visitRegs(const Pin *clk_pin,
     visitReg(inst);
 }
 
-void
+std::pair<bool, bool>
 FindRegVisitor::findSequential(const Pin *clk_pin,
                                Instance *inst,
                                LibertyCell *cell,
                                TimingSense clk_sense,
                                const RiseFallBoth *clk_rf,
                                bool registers,
-                               bool latches,
-                               // Return values.
-                               bool &has_seqs,
-                               bool &matches)
+                               bool latches)
 {
-  has_seqs = false;
-  matches = false;
-  for (const Sequential &seq : cell->sequentials()) {
-    has_seqs = true;
+  const SequentialSeq &seqs = cell->sequentials();
+  for (const Sequential &seq : seqs) {
     if ((seq.isRegister() && registers)
         || (seq.isLatch() && latches)) {
       if (clk_rf == RiseFallBoth::riseFall()) {
         visitSequential(inst, &seq);
-        matches = true;
-        break;
+        return {true, true};
       }
       else {
         FuncExpr *clk_func = seq.clock();
@@ -254,12 +247,12 @@ FindRegVisitor::findSequential(const Pin *clk_pin,
             || (path_sense == TimingSense::negative_unate
                 && clk_rf == RiseFallBoth::fall())) {
           visitSequential(inst, &seq);
-          matches = true;
-          break;
+          return {true, true};
         }
       }
     }
   }
+  return {!seqs.empty(), false};
 }
 
 bool

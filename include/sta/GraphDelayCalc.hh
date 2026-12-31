@@ -27,6 +27,8 @@
 #include <array>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "ArcDelayCalc.hh"
@@ -123,15 +125,13 @@ public:
                            const Scene *scene,
                            const MinMax *min_max,
                            ArcDelayCalc *arc_delay_calc);
-  // Precedence:
+  // Returns {min_period, exists} in this order of precedence:
   //  SDF annotation
   //  Liberty port timing group timing_type minimum_period.
   //  Liberty port min_period attribute.
-  void minPeriod(const Pin *pin,
-                 const Scene *scene,
-                 // Return values.
-                 float &min_period,
-                 bool &exists);
+  std::optional<float>
+  minPeriod(const Pin *pin,
+            const Scene *scene);
 
   Slew edgeFromSlew(const Vertex *from_vertex,
                     const RiseFall *from_rf,
@@ -229,11 +229,10 @@ protected:
                                const Scene *scene,
                                const MinMax *min_max,
                                ArcDelayCalc *arc_delay_calc);
-  void findParallelEdge(Vertex *vertex,
-                        const TimingArc *drvr_arc,
-                        // Return values.
-                        Edge *&edge,
-                        const TimingArc *&arc);
+  // Returns {edge, arc} matching drvr_arc, or {nullptr, nullptr} if none matches.
+  std::pair<Edge *, const TimingArc *>
+  findParallelEdge(Vertex *vertex,
+                   const TimingArc *drvr_arc);
   void initWireDelays(Vertex *drvr_vertex);
   void initRootSlews(Vertex *vertex);
   void zeroDrvrSlew(Vertex *drvr_vertex,
@@ -332,8 +331,8 @@ protected:
 
   // Observer for edge delay changes.
   DelayCalcObserver *observer_{nullptr};
-  bool delays_seeded_{false};
-  bool delays_exist_{false};
+  bool delays_seeded_ = false;
+  bool delays_exist_ = false;
   // Vertices with invalid -to delays.
   VertexSet invalid_delays_;
   // Timing check edges with invalid delays.
@@ -349,7 +348,7 @@ protected:
   std::mutex multi_drvr_lock_;
   // Percentage (0.0:1.0) change in delay that causes downstream
   // delays to be recomputed during incremental delay calculation.
-  float incremental_delay_tolerance_{0.0};
+  float incremental_delay_tolerance_ = 0.0;
 
   friend class FindVertexDelays;
   friend class MultiDrvrNet;

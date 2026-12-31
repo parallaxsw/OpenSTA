@@ -146,7 +146,7 @@ protected:
   const MinMaxAll *min_max_;
   bool own_pts_;
   int priority_;
-  size_t id_{0};                   // Unique ID assigned by Sdc.
+  size_t id_ = 0;                  // Unique ID assigned by Sdc.
   ExceptionState *states_;
 };
 
@@ -411,7 +411,7 @@ protected:
   bool own_pts_;
   // Hash is cached because there may be many objects to speed up
   // exception merging.
-  size_t hash_{0};
+  size_t hash_ = 0;
 
   // Maximum number of objects for to_string() to show.
   static const int to_string_max_objects_;
@@ -653,9 +653,9 @@ public:
 
 private:
   const ExceptionPath *exception_;
-  bool from_done_{false};
+  bool from_done_ = false;
   ExceptionThruSeq::iterator thru_iter_;
-  bool to_done_{false};
+  bool to_done_ = false;
 };
 
 // Visitor for exception point sets expanded into single object paths.

@@ -142,6 +142,8 @@ record_example_tests {
 
 record_public_tests {
   bidirect_pad_fanout
+  ccs_ceff_pocv
+  ccs_ceff_report_dcalc
   clk_skew_update1
   clk_skew_update2
   clk_skew_update3
@@ -168,16 +170,19 @@ record_public_tests {
   genclk_edges_redefine
   genclk_fractional_edges
   genclk_timing
+  get_cells_filter_liberty_cell
   get_filter
   get_is_buffer
   get_is_memory
   get_lib_pins_of_objects
   get_noargs
+  get_ports_bus_subscript
   get_property_arrival_first
   get_property_is_clock
   get_scenes
   get_objrefs
   include_error_line
+  input_delay_hier_pin_edit
   input_delay_ref_pin_rebuild
   levelize_loop_cut_move
   liberty_arcs_one2one_1
@@ -192,6 +197,7 @@ record_public_tests {
   liberty_malformed_ports
   liberty_retain
   liberty_retention_cell
+  liberty_write_recovery_removal
   make_concrete_parasitics_leak
   max_power_area
   multicycle_path_through_list
@@ -207,19 +213,27 @@ record_public_tests {
   path_group_names
   port_delay_delete_inst
   port_delay_hier_pin
+  power_internal_when_flop
   power_network_changed
   power_json
   power_activity_cases
   power_enable_flop
   power_pin_delete
   power_clock_gate_test_enable
+  power_default_activity1
+  power_default_activity2
+  power_default_activity3
   power_delay_change
+  power_delete_clock
   power_highest_instances
   power_leakage_bus_when
   power_leakage_statetable
   power_leakage_when_output
+  power_seq_state_leakage
+  power_annotated_clock
   power_slew_limit
   power_test_cell_port
+  power_unannotated_output
   prima3
   prima10
   prima_singular
@@ -239,6 +253,7 @@ record_public_tests {
   sdc_move_hpin
   sdc_net_delete
   sdc_pin_delete
+  sdc_write_gzip
   sdc_write_rise_fall_min_max
   sdf_incr_check1
   sdf_incr_check2
@@ -251,6 +266,7 @@ record_public_tests {
   set_path_margin6
   sim_incr_const_func_drvr
   slash_port_test
+  source_path_spaces
   spef_delete_instance
   spef_escaped_names
   spef_disconnect_pin
@@ -286,12 +302,14 @@ record_public_tests {
   verilog_unconnected_hpin
   write_path_spice_arc_sense
   write_path_spice_async_set_reset
+  write_sdf_gzip
   write_sdf_width
   write_timing_model7
   write_timing_model8
   write_timing_model9
   write_timing_model_port_bundle
   write_timing_model_port_bundle_scalar
+  writer_error_on_close
 }
 
 define_test_group fast [group_tests all]

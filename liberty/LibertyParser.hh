@@ -25,13 +25,13 @@
 #pragma once
 
 #include <functional>
+#include <map>
+#include <optional>
 #include <string_view>
 #include <vector>
-#include <map>
-#include <utility>
 
-#include "Zlib.hh"
 #include "StringUtil.hh"
+#include "Zlib.hh"
 
 namespace sta {
 
@@ -107,12 +107,13 @@ public:
   explicit LibertyAttrValue(std::string &&value);
   bool isString() const;
   bool isFloat() const;
-  std::pair<float, bool> floatValue() const;
+  std::optional<float>
+  floatValue() const;
   const std::string &stringValue() const { return string_value_; }
   std::string &stringValue() { return string_value_; }
 
 private:
-  float float_value_{0};
+  float float_value_ = 0;
   std::string string_value_;
 };
 
@@ -143,14 +144,10 @@ public:
   const LibertyComplexAttrSeq &findComplexAttrs(std::string_view attr_name) const;
   const LibertyComplexAttr *findComplexAttr(std::string_view attr_name) const;
   const std::string &findAttrString(std::string_view attr_name) const;
-  void findAttrFloat(std::string_view attr_name,
-                     // Return values.
-                     float &value,
-                     bool &exists) const;
-  void findAttrInt(std::string_view attr_name,
-                   // Return values.
-                   int &value,
-                   bool &exists) const;
+  std::optional<float>
+  findAttrFloat(std::string_view attr_name) const;
+  std::optional<int>
+  findAttrInt(std::string_view attr_name) const;
 
   const LibertyGroupSeq &subgroups() const { return subgroups_; }
   const LibertyDefineMap &defineMap() const { return define_map_; }

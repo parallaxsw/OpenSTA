@@ -196,12 +196,12 @@ protected:
   float gnd_voltage_;
   float max_time_;
   // Resistance to use to simulate a short circuit between spice nodes.
-  float short_ckt_resistance_{0.0001F};
+  float short_ckt_resistance_ = 0.0001F;
   // Input clock waveform cycles.
   // Sequential device numbers.
-  int cap_index_{1};
-  int res_index_{1};
-  int volt_index_{1};
+  int cap_index_ = 1;
+  int res_index_ = 1;
+  int volt_index_ = 1;
   CellSpicePortNames cell_spice_port_names_;
   Bdd bdd_;
   Parasitics *parasitics_;

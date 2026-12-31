@@ -131,10 +131,8 @@ CheckMinPeriods::check(Vertex *vertex,
   for (const Scene *scene : scenes) {
     const Mode *mode = scene->mode();
     if (isClkEnd(vertex, mode)) {
-      float min_period;
-      bool exists;
-      graph_dcalc->minPeriod(pin, scene, min_period, exists);
-      if (exists) {
+      auto min_period = graph_dcalc->minPeriod(pin, scene);
+      if (min_period) {
         const ClockSet clks = search->clocks(vertex, mode);
         for (Clock *clk : clks) {
           MinPeriodCheck check(pin, clk, scene);
@@ -177,10 +175,8 @@ float
 MinPeriodCheck::minPeriod(const StaState *sta) const
 {
   GraphDelayCalc *graph_dcalc = sta->graphDelayCalc();
-  float min_period;
-  bool exists;
-  graph_dcalc->minPeriod(pin_, scene_, min_period, exists);
-  return min_period;
+  auto min_period = graph_dcalc->minPeriod(pin_, scene_);
+  return *min_period;
 }
 
 Slack

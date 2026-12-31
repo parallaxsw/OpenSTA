@@ -28,10 +28,10 @@ to annotate gate delays instead of using delay calculation.
 
 
 ```tcl
-read_liberty example1_slow.lib
-read_verilog example1.v
+read_liberty nangate45_small.lib.gz
+read_verilog reg1_nangate45.v
 link_design top
-read_sdf example1.sdf
+read_sdf reg1_nangate45.sdf
 create_clock -name clk -period 10 {clk1 clk2 clk3}
 set_input_delay -clock clk 0 {in1 in2}
 report_checks
@@ -48,7 +48,7 @@ derating is shown below.
 read_liberty nangate45_slow.lib.gz
 read_liberty nangate45_typ.lib.gz
 read_liberty nangate45_fast.lib.gz
-read_verilog example1.v
+read_verilog reg1_nangate45.v
 link_design top
 set_timing_derate -early 0.9
 set_timing_derate -late 1.1

@@ -88,7 +88,7 @@ protected:
   size_t width_;
   bool left_justify_;
   const Unit *unit_;
-  bool enabled_{false};
+  bool enabled_ = false;
   ReportFieldGetValue get_value_;
   std::string blank_;
 };
@@ -544,7 +544,7 @@ protected:
   bool report_hier_pins_;
   bool report_net_;
   bool report_arc_type_;
-  bool no_split_{false};
+  bool no_split_ = false;
   int digits_;
 
   ReportFieldMap field_map_;
@@ -564,8 +564,8 @@ protected:
   std::string plus_zero_;
   std::string minus_zero_;
 
-  int field_width_extra_{5};
-  size_t start_end_pt_width_{80};
+  int field_width_extra_ = 5;
+  size_t start_end_pt_width_ = 80;
   static constexpr float field_blank_ = -1;
   static const float field_skip_;
 };

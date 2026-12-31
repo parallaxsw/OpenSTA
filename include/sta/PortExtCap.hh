@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include "MinMax.hh"
 #include "MinMaxValues.hh"
 #include "NetworkClass.hh"
@@ -39,21 +41,17 @@ class PortExtCap
 {
 public:
   const Port *port() { return port_; }
-  void pinCap(const RiseFall *rf,
-              const MinMax *min_max,
-              // Return values.
-              float &cap,
-              bool &exists) const;
+  std::optional<float>
+  pinCap(const RiseFall *rf,
+         const MinMax *min_max) const;
   const RiseFallMinMax *pinCap() const { return &pin_cap_; }
   void setPinCap(const Port *port,
                  float cap,
                  const RiseFall *rf,
                  const MinMax *min_max);
-  void wireCap(const RiseFall *rf,
-               const MinMax *min_max,
-               // Return values.
-               float &cap,
-               bool &exists) const;
+  std::optional<float>
+  wireCap(const RiseFall *rf,
+          const MinMax *min_max) const;
   const RiseFallMinMax *wireCap() const { return &wire_cap_; }
   void setWireCap(const Port *port,
                   float cap,
@@ -62,10 +60,8 @@ public:
   void setFanout(const Port *port,
                  int fanout,
                  const MinMax *min_max);
-  void fanout(const MinMax *min_max,
-              // Return values.
-              int &fanout,
-              bool &exists) const;
+  std::optional<int>
+  fanout(const MinMax *min_max) const;
   const FanoutValues *fanout() const { return &fanout_; }
 
 private:

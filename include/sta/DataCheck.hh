@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <optional>
+
 #include "LibertyClass.hh"
 #include "MinMax.hh"
 #include "NetworkClass.hh"
@@ -42,12 +44,10 @@ public:
   Pin *from() const { return from_; }
   Pin *to() const { return to_; }
   Clock *clk() const { return clk_; }
-  void margin(const RiseFall *from_rf,
-              const RiseFall *to_rf,
-              const SetupHold *setup_hold,
-              // Return values.
-              float &margin,
-              bool &exists) const;
+  std::optional<float>
+  margin(const RiseFall *from_rf,
+         const RiseFall *to_rf,
+         const SetupHold *setup_hold) const;
   void setMargin(const RiseFallBoth *from_rf,
                  const RiseFallBoth *to_rf,
                  const SetupHoldAll *setup_hold,
@@ -56,10 +56,8 @@ public:
                     const RiseFallBoth *to_rf,
                     const SetupHoldAll *setup_hold);
   [[nodiscard]] bool empty() const;
-  void marginIsOneValue(const SetupHold *setup_hold,
-                        // Return values.
-                        float &value,
-                        bool &one_value) const;
+  std::optional<float>
+  marginIsOneValue(const SetupHold *setup_hold) const;
 
 private:
   Pin *from_;

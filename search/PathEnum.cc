@@ -415,8 +415,7 @@ PathEnumFaninVisitor::visitEdge(const Pin *from_pin,
           // Fanin paths are broken by path delay internal pin startpoints.
           && !sdc->isPathDelayInternalFromBreak(to_pin)) {
         const RiseFall *from_rf = from_path->transition(this);
-        TimingArc *arc1, *arc2;
-        arc_set->arcsFrom(from_rf, arc1, arc2);
+        auto [arc1, arc2] = arc_set->arcsFrom(from_rf);
         // Filter arcs by to edge.
         if (arc1
             && arc1->toEdge()->asRiseFall()->index() == before_div_rf_index_
@@ -612,11 +611,8 @@ PathEnum::divSlack(Path *before_div,
   Arrival before_div_arrival = before_div->arrival();
   if (div_edge) {
     if (div_edge->role()->isLatchDtoQ()) {
-      Arrival div_arrival;
-      ArcDelay div_delay;
-      Tag *q_tag;
-      latches_->latchOutArrival(after_div, div_arc, div_edge,
-                                q_tag, div_delay, div_arrival);
+      Arrival div_arrival = latches_->latchOutArrival(after_div, div_arc,
+                                                      div_edge).q_arrival;
       return delayDiff(div_arrival, before_div_arrival, this);
     }
     else {
@@ -733,14 +729,14 @@ PathEnum::updatePathHeadDelays(PathSeq &paths,
     if (edge) {
       Arrival arrival;
       const MinMax *min_max = path->minMax(this);
-      if (i == path_idx_max && edge->role()->isLatchDtoQ()
+      if (i == path_idx_max
+          && edge->role()->isLatchDtoQ()
           && min_max == MinMax::max()) {
-        ArcDelay arc_delay;
-        Tag *q_tag;
-        latches_->latchOutArrival(after_div, arc, edge, q_tag, arc_delay, arrival);
+        auto latch_out = latches_->latchOutArrival(after_div, arc, edge);
+        arrival = latch_out.q_arrival;
         path->setArrival(arrival);
-        path->setTag(q_tag);
-        prev_clk_info = q_tag->clkInfo();
+        path->setTag(latch_out.q_tag);
+        prev_clk_info = latch_out.q_tag->clkInfo();
       }
       else {
         ArcDelay arc_delay = search_->deratedDelay(edge->from(graph_),

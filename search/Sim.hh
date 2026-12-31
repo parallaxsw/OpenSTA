@@ -85,26 +85,15 @@ public:
   // Used by OpenROAD/Restructure.cpp
   void findLogicConstants();
 
-  // Edge cond (liberty "when") function is disabled (evals to zero).
-  bool isDisabledCond(Edge *edge,
-                      const Instance *inst);
-  // isDisabledCond but also return the cond expression that causes
-  // the disable.  This can differ from the edge cond expression
-  // when the default timing edge is disabled by another edge between
-  // the same pins that is enabled.
-  void isDisabledCond(Edge *edge,
-                      const Instance *inst,
-                      // Return values.
-                      bool &is_disabled,
-                      FuncExpr *&disable_cond);
-  // Edge mode function is disabled (evals zero).
-  bool isDisabledMode(Edge *edge,
-                      const Instance *inst);
-  void isDisabledMode(Edge *edge,
-                      const Instance *inst,
-                      // Return values.
-                      bool &is_disabled,
-                      FuncExpr *&disable_cond);
+  // Return the disabling condition or nullptr. A default edge can be
+  // disabled by the condition of an enabled edge between the same pins.
+  FuncExpr *
+  isDisabledCond(Edge *edge,
+                 const Instance *inst);
+  // Return the disabling mode condition or nullptr.
+  FuncExpr *
+  isDisabledMode(Edge *edge,
+                 const Instance *inst);
 
   // Network edits.
   void deleteInstanceBefore(const Instance *inst);
@@ -170,8 +159,8 @@ protected:
 
   Mode *mode_{nullptr};
   SimObserver *observer_{nullptr};
-  bool valid_{false};
-  bool incremental_{false};
+  bool valid_ = false;
+  bool incremental_ = false;
   // Constants propagated by Sim.cc
   SimValueMap sim_value_map_;
   EdgeDisabledCondSet edge_disabled_cond_set_;
@@ -179,7 +168,7 @@ protected:
   // Cache of pins that have constant functions (tie high and tie low
   // cell instances).
   PinSet const_func_pins_;
-  bool const_func_pins_valid_{false};
+  bool const_func_pins_valid_ = false;
   // Instances that require incremental constant propagation.
   InstanceSet invalid_insts_;
   // Driver pins waiting to propagate constant to loads.

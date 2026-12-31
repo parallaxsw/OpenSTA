@@ -66,7 +66,7 @@ public:
   [[nodiscard]] bool all() const { return all_; }
 
 private:
-  bool all_{false};
+  bool all_ = false;
   LibertyPortSet *from_{nullptr};
   LibertyPortSet *to_{nullptr};
   LibertyPortPairSet *from_to_{nullptr};

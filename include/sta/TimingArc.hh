@@ -27,6 +27,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Delay.hh"
@@ -164,11 +165,9 @@ public:
   const RiseFall *isRisingFallingEdge() const;
   size_t arcCount() const { return arcs_.size(); }
   TimingArcSeq &arcs() { return arcs_; }
-  // Return 1 or 2 arcs matching from transition.
-  void arcsFrom(const RiseFall *from_rf,
-                // Return values.
-                TimingArc *&arc1,
-                TimingArc *&arc2) const;
+  // Arcs matching the from transition, with nullptr for missing arcs.
+  std::pair<TimingArc*, TimingArc*>
+  arcsFrom(const RiseFall *from_rf) const;
   TimingArc *arcTo(const RiseFall *to_rf) const;
   const TimingArcSeq &arcs() const { return arcs_; }
   size_t addTimingArc(TimingArc *arc);

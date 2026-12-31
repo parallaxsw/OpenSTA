@@ -134,7 +134,7 @@ private:
   bool include_typ_;
   float timescale_;
 
-  char sdf_escape_{'\\'};
+  char sdf_escape_ = '\\';
   char network_escape_;
   int digits_;
 
@@ -196,8 +196,7 @@ SdfWriter::write(std::string_view filename,
   writeInstances();
   writeTrailer();
 
-  gzclose(stream_);
-  stream_ = nullptr;
+  closeOutputFile(stream_, filename);
 }
 
 void
@@ -558,12 +557,10 @@ SdfWriter::writeTimingChecks(const Instance *inst,
           writeCheck(edge, sdf_check);
         }
       }
-      float min_period;
-      bool exists;
-      graph_delay_calc_->minPeriod(pin, scene_, min_period, exists);
-      if (exists) {
+      auto min_period = graph_delay_calc_->minPeriod(pin, scene_);
+      if (min_period) {
         ensureTimingCheckheaders(check_header, inst, inst_header);
-        writePeriodCheck(pin, min_period);
+        writePeriodCheck(pin, *min_period);
       }
     }
   }

@@ -112,11 +112,9 @@ Wireload::addFanoutLength(float fanout,
     sort(fanout_lengths_, FanoutLess());
 }
 
-void
+std::pair<float, float>
 Wireload::findWireload(float fanout,
-                       const OperatingConditions *op_cond,
-                       float &cap,
-                       float &res) const
+                       const OperatingConditions *op_cond) const
 {
   size_t size = fanout_lengths_.size();
   float length;
@@ -156,10 +154,11 @@ Wireload::findWireload(float fanout,
     }
   }
   // Scale resistance and capacitance.
-  cap = length * capacitance_
+  float cap = length * capacitance_
     * library_->scaleFactor(ScaleFactorType::wire_cap, op_cond);
-  res = length * resistance_
+  float res = length * resistance_
     * library_->scaleFactor(ScaleFactorType::wire_res, op_cond);
+  return {cap, res};
 }
 
 ////////////////////////////////////////////////////////////////

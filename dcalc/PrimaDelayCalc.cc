@@ -31,6 +31,7 @@
 #include <limits>
 #include <memory>
 #include <string_view>
+#include <tuple>
 
 #include "Debug.hh"
 #include "DmpDelayCalc.hh"
@@ -171,8 +172,9 @@ PrimaDelayCalc::inputPortDelay(const Pin *drvr_pin,
       parasitics->findElmore(pi_elmore, load_pin, elmore, elmore_exists);
     if (elmore_exists)
       // Input port with no external driver.
-      dspfWireDelaySlew(load_pin, rf, in_slew, elmore, wire_delay, load_slew);
-    thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
+      std::tie(wire_delay, load_slew) = dspfWireDelaySlew(load_pin, rf, in_slew, elmore);
+    std::tie(wire_delay, load_slew)
+      = thresholdAdjust(load_pin, drvr_library, rf, wire_delay, load_slew);
     dcalc_result.setWireDelay(load_idx, wire_delay);
     dcalc_result.setLoadSlew(load_idx, load_slew);
   }
@@ -461,16 +463,11 @@ PrimaDelayCalc::driverResistance(const ArcDcalcArg &dcalc_arg)
   const RiseFall *drvr_rf = drvr_arg_->drvrEdge();
   const LibertyPort *drvr_port = nullptr;
   if (network_->isTopLevelPort(drvr_pin)) {
-    InputDrive *drive = nullptr;
     Port *port = network_->port(drvr_pin);
     const Sdc *sdc = scene_->sdc();
-    drive = sdc->findInputDrive(port);
-    if (drive) {
-      const LibertyCell *drvr_cell;
-      const LibertyPort *from_port;
-      const DriveCellSlews *from_slews;
-      drive->driveCell(drvr_rf, min_max_, drvr_cell, from_port,
-                       from_slews, drvr_port);
+    if (const InputDrive *drive = sdc->findInputDrive(port)) {
+      if (const InputDriveCell *drive_cell = drive->driveCell(drvr_rf, min_max_))
+        drvr_port = drive_cell->toPort();
     }
   }
   else
@@ -1431,11 +1428,10 @@ PrimaDelayCalc::dcalcResults()
       double drvr_slew = measuredSlew(drvr_times[threshold_vh],
                                       drvr_times[threshold_vl], unset);
 
-      ArcDelay gate_delay2(gate_delay);
-      Slew drvr_slew2(drvr_slew);
-      delaySlewPocv(dcalc_arg, drvr_idx, gate_delay2, drvr_slew2);
-      dcalc_result.setGateDelay(gate_delay2);
-      dcalc_result.setDrvrSlew(drvr_slew2);
+      auto [gate_delay_pocv, drvr_slew_pocv]
+        = delaySlewPocv(dcalc_arg, drvr_idx, gate_delay, drvr_slew);
+      dcalc_result.setGateDelay(gate_delay_pocv);
+      dcalc_result.setDrvrSlew(drvr_slew_pocv);
 
       debugPrint(debug_, "prima", 1, "{} gate delay {} slew {}",
                  network_->pathName(drvr_pin),
@@ -1457,7 +1453,8 @@ PrimaDelayCalc::dcalcResults()
                    delayAsString(wire_delay, this),
                    delayAsString(load_slew, this));
 
-        thresholdAdjust(load_pin, drvr_library, drvr_rf, wire_delay, load_slew);
+        std::tie(wire_delay, load_slew)
+          = thresholdAdjust(load_pin, drvr_library, drvr_rf, wire_delay, load_slew);
         dcalc_result.setWireDelay(load_idx, wire_delay);
         dcalc_result.setLoadSlew(load_idx, load_slew);
       }
@@ -1466,12 +1463,12 @@ PrimaDelayCalc::dcalcResults()
   return dcalc_results;
 }
 
-// Fill in pocv parameters in gate_delay/drvr_slew.
-void
-PrimaDelayCalc::delaySlewPocv(ArcDcalcArg &dcalc_arg,
-                              size_t drvr_idx,
-                              ArcDelay &gate_delay,
-                              Slew &drvr_slew)
+// Return the measured delay and slew with POCV parameters when available.
+std::pair<ArcDelay, Slew>
+PrimaDelayCalc::delaySlewPocv(const ArcDcalcArg &dcalc_arg,
+                             size_t drvr_idx,
+                             ArcDelay gate_delay,
+                             Slew drvr_slew)
 {
   if (variables_->pocvEnabled()) {
     GateTableModel *table_model = dcalc_arg.arc()->gateTableModel(scene_, min_max_);
@@ -1486,6 +1483,7 @@ PrimaDelayCalc::delaySlewPocv(ArcDcalcArg &dcalc_arg,
                                  gate_delay, drvr_slew);
     }
   }
+  return {gate_delay, drvr_slew};
 }
 
 ////////////////////////////////////////////////////////////////

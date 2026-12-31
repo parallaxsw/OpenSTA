@@ -30,6 +30,7 @@
 #include <array>
 #include <limits>
 #include <map>
+#include <utility>
 #include <vector>
 
 #include "ArcDcalcWaveforms.hh"
@@ -120,10 +121,11 @@ public:
   Waveform watchWaveform(const Pin *pin) override;
 
 protected:
-  void delaySlewPocv(ArcDcalcArg &dcalc_arg,
-                     size_t drvr_idx,
-                     ArcDelay &gate_delay,
-                     Slew &drvr_slew);
+  std::pair<ArcDelay, Slew>
+  delaySlewPocv(const ArcDcalcArg &dcalc_arg,
+                size_t drvr_idx,
+                ArcDelay gate_delay,
+                Slew drvr_slew);
   ArcDcalcResultSeq tableDcalcResults();
   void simulate();
   void simulate1(const MatrixSd &G,
@@ -284,9 +286,9 @@ protected:
   Eigen::VectorXd x_init_;
   Eigen::VectorXd u_;
 
-  static constexpr size_t prima_gate_order_default_{3};
+  static constexpr size_t prima_gate_order_default_ = 3;
   // Prima reduced MNA eqn order per gate.
-  size_t prima_gate_order_{prima_gate_order_default_};
+  size_t prima_gate_order_ = prima_gate_order_default_;
   // Prima reduced MNA eqn order.
   size_t prima_order_;
   Eigen::MatrixXd Vq_;

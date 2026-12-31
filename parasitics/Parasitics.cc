@@ -255,8 +255,7 @@ Parasitics::makeWireloadNetwork(const Pin *drvr_pin,
     parasitic = makeParasiticNetwork(net, false);
     const Sdc *sdc = scene->sdc();
     const OperatingConditions *op_cond = sdc->operatingConditions(min_max);
-    float wireload_cap, wireload_res;
-    wireload->findWireload(fanout, op_cond, wireload_cap, wireload_res);
+    auto [wireload_cap, wireload_res] = wireload->findWireload(fanout, op_cond);
 
     WireloadTree tree = WireloadTree::balanced;
     if (op_cond)

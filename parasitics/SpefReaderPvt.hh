@@ -137,17 +137,17 @@ private:
   const Scene *scene_;
   const MinMaxAll *min_max_;
   // Normally no need to keep device names.
-  char divider_{'\0'};
-  char delimiter_{'\0'};
-  char bus_brkt_left_{'\0'};
-  char bus_brkt_right_{'\0'};
+  char divider_ = '\0';
+  char delimiter_ = '\0';
+  char bus_brkt_left_ = '\0';
+  char bus_brkt_right_ = '\0';
   Net *net_{nullptr};
 
-  int triple_index_{0};
-  float time_scale_{1.0};
-  float cap_scale_{1.0};
-  float res_scale_{1.0};
-  float induct_scale_{1.0};
+  int triple_index_ = 0;
+  float time_scale_ = 1.0;
+  float cap_scale_ = 1.0;
+  float res_scale_ = 1.0;
+  float induct_scale_ = 1.0;
   SpefNameMap name_map_;
   StringSeq design_flow_;
   Parasitics *parasitics_;

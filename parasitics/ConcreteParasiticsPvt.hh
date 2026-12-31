@@ -119,7 +119,7 @@ protected:
   float c2_;
   float rpi_;
   float c1_;
-  bool is_reduced_{false};
+  bool is_reduced_ = false;
 };
 
 // Pi model for a driver pin and the elmore delay to each load.
@@ -260,8 +260,8 @@ private:
   ConcreteParasiticPinNodeMap pin_nodes_;
   ParasiticResistorSeq resistors_;
   ParasiticCapacitorSeq capacitors_;
-  unsigned max_node_id_:31{0};
-  bool includes_pin_caps_:1{false};
+  unsigned max_node_id_:31 = 0;
+  bool includes_pin_caps_:1 = false;
 };
 
 class ConcreteParasiticNode : public ParasiticNode

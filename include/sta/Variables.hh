@@ -80,20 +80,20 @@ public:
   void setPocvQuantile(float quantile);
 
 private:
-  bool crpr_enabled_{true};
+  bool crpr_enabled_ = true;
   CrprMode crpr_mode_{CrprMode::same_pin};
-  bool propagate_gated_clock_enable_{true};
-  bool preset_clr_arcs_enabled_{false};
-  bool cond_default_arcs_enabled_{true};
-  bool bidirect_inst_paths_enabled_{false};
-  bool recovery_removal_checks_enabled_{true};
-  bool gated_clk_checks_enabled_{true};
-  bool clk_thru_tristate_enabled_{false};
-  bool dynamic_loop_breaking_{false};
-  bool propagate_all_clks_{false};
-  bool use_default_arrival_clock_{false};
+  bool propagate_gated_clock_enable_ = true;
+  bool preset_clr_arcs_enabled_ = false;
+  bool cond_default_arcs_enabled_ = true;
+  bool bidirect_inst_paths_enabled_ = false;
+  bool recovery_removal_checks_enabled_ = true;
+  bool gated_clk_checks_enabled_ = true;
+  bool clk_thru_tristate_enabled_ = false;
+  bool dynamic_loop_breaking_ = false;
+  bool propagate_all_clks_ = false;
+  bool use_default_arrival_clock_ = false;
   PocvMode pocv_mode_{PocvMode::scalar};
-  float pocv_quantile_{3.0};
+  float pocv_quantile_ = 3.0;
 };
 
 } // namespace sta

@@ -107,7 +107,7 @@ public:
     bool operator!=(const Iterator &other) const { return !(*this == other); }
 
   private:
-    Stage stage_{0};
+    Stage stage_ = 0;
   };
 
   Iterator begin() const { return Iterator(stageFirst()); }

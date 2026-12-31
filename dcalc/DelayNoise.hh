@@ -87,7 +87,7 @@ public:
 private:
   WireDelayMap wire_delay_map_;
   VertexSlewMap vertex_slew_map_;
-  size_t scene_count_{0};
+  size_t scene_count_ = 0;
 };
 
 class DelayNoise : public StaState
@@ -396,12 +396,12 @@ protected:
 private:
   PrimaDelayCalc *prima_dcalc_;
   DcalcResults noise_delays_;
-  float noise_min_coupling_sum_ratio_{0.0};
-  float noise_min_coupling_ratio_{0.0};
+  float noise_min_coupling_sum_ratio_ = 0.0;
+  float noise_min_coupling_ratio_ = 0.0;
   SceneSeq noise_scenes_;
   const MinMaxAll *noise_min_max_{nullptr};
-  bool found_coupling_caps_{false};
-  bool reported_warning_{false};
+  bool found_coupling_caps_ = false;
+  bool reported_warning_ = false;
 };
 
 } // namespace sta
