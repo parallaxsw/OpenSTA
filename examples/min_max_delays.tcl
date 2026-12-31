@@ -1,7 +1,7 @@
 # min/max delay calc example
 read_liberty nangate45_slow.lib.gz
 read_liberty nangate45_fast.lib.gz
-read_verilog example1.v
+read_verilog reg1_nangate45.v
 link_design top
 define_scene default \
   -liberty_min nangate45_fast.lib.gz \
