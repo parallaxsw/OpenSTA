@@ -118,6 +118,7 @@ Power::clear()
 {
   global_activity_.init();
   input_activity_.init();
+  input_activity_set_ = false;
   user_activity_map_.clear();
   clearNonSdc();
 }
@@ -168,6 +169,7 @@ Power::setInputActivity(float density,
                         float duty)
 {
   input_activity_.set(density, duty, PwrActivityOrigin::input);
+  input_activity_set_ = true;
   activitiesInvalid();
 }
 
@@ -175,6 +177,7 @@ void
 Power::unsetInputActivity()
 {
   input_activity_.init();
+  input_activity_set_ = false;
   activitiesInvalid();
 }
 
@@ -1119,9 +1122,9 @@ Power::ensureActivities(const Scene *scene)
       activity_map_.clear();
       seq_activity_map_.clear();
 
-      // Initialize default input activity (after sdc is defined)
+      // Update default input activity for the current clocks
       // unless it has been set by command.
-      if (input_activity_.origin() == PwrActivityOrigin::unknown) {
+      if (!input_activity_set_) {
         float min_period = clockMinPeriod(scene_->mode()->sdc());
         if (min_period == 0.0)
           min_period = units_->timeUnit()->scale();
