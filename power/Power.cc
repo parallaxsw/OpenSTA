@@ -1746,8 +1746,11 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
       FuncExpr *when = pwr->when();
       LibertyPort *related_pg_pin = pwr->relatedPgPin();
       auto whens = related_whens.find({from_scene_port, related_pg_pin});
-      const auto &edge_whens = whens != related_whens.end() ? whens->second : empty_whens;
-      bool shared_duty = when || edge_whens[0] == edge_whens[1];
+      const auto &edge_whens = whens != related_whens.end()
+        ? whens->second
+        : empty_whens;
+      bool shared_duty = when
+        || edge_whens[RiseFall::riseIndex()] == edge_whens[RiseFall::fallIndex()];
       auto &duty_sums = pg_duty_sums[related_pg_pin];
       const RiseFall *prev_rf = nullptr;
       for (const RiseFall *rf : RiseFall::range()) {
