@@ -118,6 +118,7 @@ Power::clear()
 {
   global_activity_.init();
   input_activity_.init();
+  input_activity_set_ = false;
   user_activity_map_.clear();
   clearNonSdc();
 }
@@ -168,6 +169,7 @@ Power::setInputActivity(float density,
                         float duty)
 {
   input_activity_.set(density, duty, PwrActivityOrigin::input);
+  input_activity_set_ = true;
   activitiesInvalid();
 }
 
@@ -175,6 +177,7 @@ void
 Power::unsetInputActivity()
 {
   input_activity_.init();
+  input_activity_set_ = false;
   activitiesInvalid();
 }
 
@@ -1119,9 +1122,9 @@ Power::ensureActivities(const Scene *scene)
       activity_map_.clear();
       seq_activity_map_.clear();
 
-      // Initialize default input activity (after sdc is defined)
+      // Update default input activity for the current clocks
       // unless it has been set by command.
-      if (input_activity_.origin() == PwrActivityOrigin::unknown) {
+      if (!input_activity_set_) {
         float min_period = clockMinPeriod(scene_->mode()->sdc());
         if (min_period == 0.0)
           min_period = units_->timeUnit()->scale();
@@ -1743,8 +1746,11 @@ Power::findOutputInternalPower(const LibertyPort *to_port,
       FuncExpr *when = pwr->when();
       LibertyPort *related_pg_pin = pwr->relatedPgPin();
       auto whens = related_whens.find({from_scene_port, related_pg_pin});
-      const auto &edge_whens = whens != related_whens.end() ? whens->second : empty_whens;
-      bool shared_duty = when || edge_whens[0] == edge_whens[1];
+      const auto &edge_whens = whens != related_whens.end()
+        ? whens->second
+        : empty_whens;
+      bool shared_duty = when
+        || edge_whens[RiseFall::riseIndex()] == edge_whens[RiseFall::fallIndex()];
       auto &duty_sums = pg_duty_sums[related_pg_pin];
       const RiseFall *prev_rf = nullptr;
       for (const RiseFall *rf : RiseFall::range()) {
@@ -1828,12 +1834,12 @@ Power::findInputDuty(const Instance *inst,
 {
   if (func && func->hasPort(from_port))
     return evalDiffDuty(func, from_port, when, covered, inst);
-  if (when)
-    return whenDuty(when, inst);
 
-  // Without a Boolean sensitization function (e.g. CK -> Q), preserve the
-  // existing default probability on the fraction of states still uncovered.
+  // Without a Boolean sensitization function (e.g. CK -> Q), use a default
+  // probability on the fraction of states the group applies to.
   constexpr float default_duty = 0.5F;
+  if (when)
+    return default_duty * whenDuty(when, inst);
   if (!covered.empty()) {
     DdNode *bdd = uncoveredBdd(covered, inst);
     float duty = evalBddDuty(bdd, inst);

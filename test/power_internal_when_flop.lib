@@ -1,0 +1,68 @@
+library (power_internal_when_flop) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  leakage_power_unit : "1nW";
+  capacitive_load_unit (1,ff);
+  pulling_resistance_unit : "1kohm";
+  nom_process : 1.0;
+  nom_temperature : 25.0;
+  nom_voltage : 1.0;
+
+  cell (DFF) {
+    ff (IQ, IQN) {
+      next_state : "D";
+      clocked_on : "CK";
+    }
+    pin (D) { direction : input; capacitance : 1.0; }
+    pin (EN) { direction : input; capacitance : 1.0; }
+    pin (CK) { direction : input; capacitance : 1.0; clock : true; }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      internal_power () {
+        related_pin : "CK";
+        rise_power (scalar) { values ("20.0"); }
+        fall_power (scalar) { values ("20.0"); }
+      }
+      internal_power () {
+        related_pin : "D";
+        rise_power (scalar) { values ("4.0"); }
+        fall_power (scalar) { values ("4.0"); }
+      }
+    }
+  }
+
+  /* The CK when groups together are the same as the DFF CK group. */
+  cell (DFF_WHEN) {
+    ff (IQ, IQN) {
+      next_state : "D";
+      clocked_on : "CK";
+    }
+    pin (D) { direction : input; capacitance : 1.0; }
+    pin (EN) { direction : input; capacitance : 1.0; }
+    pin (CK) { direction : input; capacitance : 1.0; clock : true; }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      internal_power () {
+        related_pin : "CK";
+        when : "EN";
+        rise_power (scalar) { values ("20.0"); }
+        fall_power (scalar) { values ("20.0"); }
+      }
+      internal_power () {
+        related_pin : "CK";
+        when : "!EN";
+        rise_power (scalar) { values ("20.0"); }
+        fall_power (scalar) { values ("20.0"); }
+      }
+      internal_power () {
+        related_pin : "D";
+        rise_power (scalar) { values ("4.0"); }
+        fall_power (scalar) { values ("4.0"); }
+      }
+    }
+  }
+}

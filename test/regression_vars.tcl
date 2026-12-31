@@ -214,13 +214,18 @@ record_public_tests {
   path_group_names
   port_delay_delete_inst
   port_delay_hier_pin
+  power_internal_when_flop
   power_network_changed
   power_json
   power_activity_cases
   power_enable_flop
   power_pin_delete
   power_clock_gate_test_enable
+  power_default_activity1
+  power_default_activity2
+  power_default_activity3
   power_delay_change
+  power_delete_clock
   power_highest_instances
   power_leakage_bus_when
   power_leakage_statetable

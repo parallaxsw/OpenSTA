@@ -1,7 +1,7 @@
 # write_timing_model -scene uses the delays of its scene with several scenes defined
 source "helpers.tcl"
-set fast_lib ../examples/nangate45_fast.lib.gz
-set slow_lib ../examples/nangate45_slow.lib.gz
+set fast_lib nangate45_fast.lib.gz
+set slow_lib nangate45_slow.lib.gz
 read_liberty $fast_lib
 read_liberty $slow_lib
 read_verilog write_timing_model9.v
