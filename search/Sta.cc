@@ -3771,7 +3771,9 @@ Sta::arcDelay(Edge *edge,
               TimingArc *arc,
               DcalcAPIndex ap_index)
 {
-  findDelays(edge->to(graph_));
+  ensureLevelized();
+  // Disabled loop edges go from a higher level to a lower one.
+  findDelays(std::max(edge->from(graph_)->level(), edge->to(graph_)->level()));
   return graph_->arcDelay(edge, arc, ap_index);
 }
 

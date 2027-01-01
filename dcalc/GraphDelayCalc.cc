@@ -349,6 +349,7 @@ FindVertexDelays::finish(VertexVisitor *visitor)
 void
 FindVertexDelays::visit(Vertex *vertex)
 {
+  graph_delay_calc_->enqueueLoopEdges(vertex);
   graph_delay_calc_->findVertexDelay(vertex, arc_delay_calc_, this);
 }
 
@@ -708,7 +709,6 @@ GraphDelayCalc::findVertexDelay(Vertex *vertex,
   debugPrint(debug_, "delay_calc", 2, "find delays {} ({})",
              vertex->to_string(this),
              network_->cellName(network_->instance(pin)));
-  enqueueLoopEdges(vertex);
   // A reference-pin edge can make an input port a non-root. Bidirect port
   // drivers can also be enqueued by their load vertices.
   if (vertex->isRoot()
@@ -1062,8 +1062,8 @@ GraphDelayCalc::findLatchLoopEdgeDelays(Edge *edge,
   const LoadPinIndexMap load_pin_index_map = makeLoadPinIndexMap(drvr_vertex);
   RiseFallExists drvr_slew_set = {false, false};
   RiseFallExists load_slew_set = {false, false};
-  bool delay_changed = findDriverEdgeDelays(drvr_vertex, nullptr, edge,
-                                            arc_delay_calc_, load_pin_index_map,
+  bool delay_changed = findDriverEdgeDelays(drvr_vertex, multiDrvrNet(drvr_vertex),
+                                            edge, arc_delay_calc_, load_pin_index_map,
                                             drvr_slew_set, load_slew_set, &visitor);
   if (delay_changed && observer_)
     observer_->delayChangedTo(drvr_vertex);
@@ -1157,9 +1157,11 @@ GraphDelayCalc::findDriverArcDelays(Vertex *drvr_vertex,
       for (size_t drvr_idx = 0; drvr_idx < dcalc_args.size(); drvr_idx++) {
         ArcDcalcArg &dcalc_arg = dcalc_args[drvr_idx];
         ArcDcalcResult &dcalc_result = dcalc_results[drvr_idx];
-        delay_changed |= annotateDelaysSlews(dcalc_arg.edge(), dcalc_arg.arc(),
-                                             dcalc_result, load_pin_index_map,
-                                             scene, min_max);
+        if (dcalc_arg.edge() == edge
+            || !isLatchLoopEdge(edge))
+          delay_changed |= annotateDelaysSlews(dcalc_arg.edge(), dcalc_arg.arc(),
+                                               dcalc_result, load_pin_index_map,
+                                               scene, min_max);
       }
     }
     else {

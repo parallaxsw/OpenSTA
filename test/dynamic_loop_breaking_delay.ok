@@ -1,3 +1,6 @@
+B -> Y combinational
+  ^ -> ^ 17.38:17.98
+  v -> v 17.06:17.62
 Startpoint: in0 (input port)
 Endpoint: g2/Y (internal pin)
 Path Group: unconstrained
@@ -14,3 +17,10 @@ Path Type: max
 (Path is unconstrained)
 
 
+B -> Y combinational
+  Disabled by loop
+  ^ -> ^ 17.34:18.11
+  v -> v 17.00:17.61
+B -> Y combinational
+  ^ -> ^ 17.34:18.11
+  v -> v 17.00:17.61
