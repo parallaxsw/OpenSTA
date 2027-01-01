@@ -149,6 +149,7 @@ record_public_tests {
   clk_skew_update3
   clock_delete_inst
   cmd_file_line
+  crpr_reconvergent_clk
   dcalc_cond_disabled_slew
   dcalc_incr_annotated_load_slew
   dcalc_incr_out_to_out_arc

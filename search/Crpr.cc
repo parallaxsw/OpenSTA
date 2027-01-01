@@ -39,6 +39,7 @@
 #include "Search.hh"
 #include "Tag.hh"
 #include "TagGroup.hh"
+#include "TimingRole.hh"
 #include "Variables.hh"
 #include "VisitPathEnds.hh"
 
@@ -232,9 +233,186 @@ CheckCrpr::findCrpr(const Path *src_clk_path,
           || src->transition(this) == tgt->transition(this))) {
     debugPrint(debug_, "crpr", 2, "crpr pin {}",
                network_->pathName(tgt_pin));
-    crpr = findCrpr1(src, tgt);
+    if (!variables_->pocvEnabled()
+        && (hasReconvergentFanin(src_clk_path1, tgt_pin)
+            || hasReconvergentFanin(tgt_clk_path1, tgt_pin)))
+      crpr = reconvergentCrpr(src_clk_path1, tgt_clk_path1, same_pin);
+    else
+      crpr = findCrpr1(src, tgt);
     crpr_pin = tgt_pin;
   }
+}
+
+// Clock paths that reach a pin thru different fanins share a tag so only the
+// path with the worst arrival is kept, but a path with an earlier common pin
+// can have the worst slack because it has less crpr.
+class ClkFaninVisitor : public PathVisitor
+{
+public:
+  ClkFaninVisitor(const Path *path,
+                  const StaState *sta);
+  VertexVisitor *copy() const override;
+  void visit(Vertex *) override {}
+  bool visitFromToPath(const Pin *from_pin,
+                       Vertex *from_vertex,
+                       const RiseFall *from_rf,
+                       Tag *from_tag,
+                       Path *from_path,
+                       const Arrival &from_arrival,
+                       Edge *edge,
+                       TimingArc *arc,
+                       ArcDelay arc_delay,
+                       Vertex *to_vertex,
+                       const RiseFall *to_rf,
+                       Tag *to_tag,
+                       Arrival &to_arrival,
+                       const MinMax *min_max) override;
+  // Fanin path and delay to path.
+  const std::vector<std::pair<const Path*, float>> &fanins() const { return fanins_; }
+
+private:
+  const Path *path_;
+  std::vector<std::pair<const Path*, float>> fanins_;
+};
+
+ClkFaninVisitor::ClkFaninVisitor(const Path *path,
+                                 const StaState *sta) :
+  PathVisitor(sta),
+  path_(path)
+{
+}
+
+VertexVisitor *
+ClkFaninVisitor::copy() const
+{
+  return new ClkFaninVisitor(path_, this);
+}
+
+bool
+ClkFaninVisitor::visitFromToPath(const Pin *,
+                                 Vertex *,
+                                 const RiseFall *,
+                                 Tag *from_tag,
+                                 Path *from_path,
+                                 const Arrival &from_arrival,
+                                 Edge *,
+                                 TimingArc *,
+                                 ArcDelay,
+                                 Vertex *,
+                                 const RiseFall *,
+                                 Tag *to_tag,
+                                 Arrival &to_arrival,
+                                 const MinMax *min_max)
+{
+  if (from_tag->isClock()
+      && min_max == path_->minMax(this)
+      && Tag::matchCrpr(to_tag, path_->tag(this)))
+    fanins_.emplace_back(from_path, delayAsFloat(to_arrival, min_max, this)
+                         - delayAsFloat(from_arrival, min_max, this));
+  return true;
+}
+
+bool
+CheckCrpr::hasMultipleClkFanins(Vertex *vertex)
+{
+  int clk_fanin_count = 0;
+  if (!graph_->hasFaninOne(vertex)) {
+    VertexInEdgeIterator edge_iter(vertex, graph_);
+    while (edge_iter.hasNext() && clk_fanin_count < 2) {
+      const Edge *edge = edge_iter.next();
+      const TagGroup *tag_group = search_->tagGroup(edge->from(graph_));
+      if (!edge->role()->isTimingCheck()
+          && tag_group && tag_group->hasClkTag())
+        clk_fanin_count++;
+    }
+  }
+  return clk_fanin_count > 1;
+}
+
+bool
+CheckCrpr::hasReconvergentFanin(const Path *clk_path,
+                                const Pin *crpr_pin)
+{
+  const Path *path = clk_path;
+  while (path && !path->isNull() && path->pin(this) != crpr_pin) {
+    if (hasMultipleClkFanins(path->vertex(this)))
+      return true;
+    path = path->prevPath();
+  }
+  return false;
+}
+
+float
+CheckCrpr::reconvergentCrpr(const Path *src_clk_path,
+                            const Path *tgt_clk_path,
+                            bool same_pin)
+{
+  CrprSkewMap worst_skews;
+  float worst_skew = worstSkew(src_clk_path, tgt_clk_path, same_pin, worst_skews);
+  return std::max(clkSkew(src_clk_path, tgt_clk_path) - worst_skew, 0.0F);
+}
+
+float
+CheckCrpr::worstSkew(const Path *src_clk_path,
+                     const Path *tgt_clk_path,
+                     bool same_pin,
+                     CrprSkewMap &worst_skews)
+{
+  auto itr = worst_skews.find({src_clk_path, tgt_clk_path});
+  if (itr != worst_skews.end())
+    return itr->second;
+  float skew = clkSkew(src_clk_path, tgt_clk_path);
+  float worst_skew = skew;
+  if (src_clk_path->pin(this) == tgt_clk_path->pin(this)) {
+    if (same_pin
+        || src_clk_path->transition(this) == tgt_clk_path->transition(this))
+      worst_skew -= delayAsFloat(findCrpr1(src_clk_path, tgt_clk_path));
+  }
+  else {
+    Vertex *src_vertex = src_clk_path->vertex(this);
+    Vertex *tgt_vertex = tgt_clk_path->vertex(this);
+    bool src_fanin = src_vertex->level() > tgt_vertex->level();
+    const Path *clk_path = src_fanin ? src_clk_path : tgt_clk_path;
+    Vertex *clk_vertex = src_fanin ? src_vertex : tgt_vertex;
+    const MinMax *min_max = clk_path->minMax(this);
+    std::vector<std::pair<const Path*, float>> fanins;
+    if (hasMultipleClkFanins(clk_vertex)) {
+      ClkFaninVisitor visitor(clk_path, this);
+      visitor.visitFaninPaths(clk_vertex, false);
+      fanins = visitor.fanins();
+    }
+    else {
+      const Path *prev_path = clk_path->prevPath();
+      if (prev_path && !prev_path->isNull())
+        fanins.emplace_back(prev_path,
+                            delayAsFloat(clk_path->arrival(), min_max, this)
+                            - delayAsFloat(prev_path->arrival(), min_max, this));
+    }
+    bool first = true;
+    for (const auto &[fanin, delay] : fanins) {
+      float fanin_skew = src_fanin
+        ? worstSkew(fanin, tgt_clk_path, same_pin, worst_skews)
+        : worstSkew(src_clk_path, fanin, same_pin, worst_skews);
+      // Late path delays increase the skew and early path delays reduce it.
+      fanin_skew += (min_max == MinMax::max()) ? delay : -delay;
+      if (first || fanin_skew > worst_skew)
+        worst_skew = fanin_skew;
+      first = false;
+    }
+  }
+  worst_skews[{src_clk_path, tgt_clk_path}] = worst_skew;
+  return worst_skew;
+}
+
+// Positive skew reduces the slack.
+float
+CheckCrpr::clkSkew(const Path *src_clk_path,
+                   const Path *tgt_clk_path)
+{
+  const MinMax *src_min_max = src_clk_path->minMax(this);
+  float skew = delayAsFloat(src_clk_path->arrival(), src_min_max, this)
+    - delayAsFloat(tgt_clk_path->arrival(), src_min_max->opposite(), this);
+  return src_min_max == MinMax::max() ? skew : -skew;
 }
 
 ConstPathSeq

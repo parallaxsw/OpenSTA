@@ -24,6 +24,9 @@
 
 #pragma once
 
+#include <map>
+#include <utility>
+
 #include "Clock.hh"
 #include "Delay.hh"
 #include "NetworkClass.hh"
@@ -35,6 +38,9 @@
 namespace sta {
 
 class CrprPaths;
+
+// Worst src/tgt clock skew after crpr.
+using CrprSkewMap = std::map<std::pair<const Path*, const Path*>, float>;
 
 // Clock Reconvergence Pessimism Removal.
 class CheckCrpr : public StaState
@@ -95,6 +101,18 @@ private:
   Crpr findCrpr1(const Path *src_clk_path,
                  const Path *tgt_clk_path);
   float crprArrivalDiff(const Path *path);
+  bool hasMultipleClkFanins(Vertex *vertex);
+  bool hasReconvergentFanin(const Path *clk_path,
+                            const Pin *crpr_pin);
+  float reconvergentCrpr(const Path *src_clk_path,
+                         const Path *tgt_clk_path,
+                         bool same_pin);
+  float worstSkew(const Path *src_clk_path,
+                  const Path *tgt_clk_path,
+                  bool same_pin,
+                  CrprSkewMap &worst_skews);
+  float clkSkew(const Path *src_clk_path,
+                const Path *tgt_clk_path);
 };
 
 } // namespace sta
