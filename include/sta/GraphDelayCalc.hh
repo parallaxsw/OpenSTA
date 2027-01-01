@@ -125,13 +125,18 @@ public:
                            const Scene *scene,
                            const MinMax *min_max,
                            ArcDelayCalc *arc_delay_calc);
-  // Returns {min_period, exists} in this order of precedence:
+  // Returns min_period of
   //  SDF annotation
-  //  Liberty port timing group timing_type minimum_period.
-  //  Liberty port min_period attribute.
+  //  Liberty port timing group timing_type minimum_period
+  //  Liberty port min_period attribute
   std::optional<float>
   minPeriod(const Pin *pin,
             const Scene *scene);
+  // Liberty port min_period attribute
+  // SDF annotation
+  std::optional<float>
+  pinMinPeriod(const Pin *pin,
+               const Scene *scene);
 
   Slew edgeFromSlew(const Vertex *from_vertex,
                     const RiseFall *from_rf,

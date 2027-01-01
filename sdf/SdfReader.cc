@@ -220,7 +220,7 @@ SdfReader::port(std::string_view to_pin_name,
       VertexInEdgeIterator edge_iter(vertex, graph_);
       while (edge_iter.hasNext()) {
         Edge *edge = edge_iter.next();
-        if (edge->role()->sdfRole()->isWire())
+        if (edge->role()->isWire())
           setEdgeDelays(edge, triples, "PORT");
       }
     }
@@ -240,7 +240,7 @@ SdfReader::findWireEdge(Pin *from_pin,
       Edge *edge = edge_iter.next();
       const TimingRole *edge_role = edge->role();
       if (edge->from(graph_)->pin() == from_pin
-          && edge_role->sdfRole()->isWire())
+          && edge_role->isWire())
         return edge;
     }
   }
@@ -499,8 +499,10 @@ SdfReader::annotateCheckEdges(Pin *data_pin,
       std::string_view lib_cond_end = arc_set->sdfCondEnd();
       bool cond_matches =
         condMatch(cond_start, lib_cond_start) && condMatch(cond_end, lib_cond_end);
-      if (((!match_generic && edge_role->sdfRole() == sdf_role)
-           || (match_generic && edge_role->genericRole() == sdf_role->genericRole()))
+      if (((!match_generic
+            && edge_role->sdfRole() == sdf_role)
+           || (match_generic
+               && edge_role->genericRole() == sdf_role->genericRole()))
           && cond_matches) {
         TimingArcSet *arc_set = edge->timingArcSet();
         for (TimingArc *arc : arc_set->arcs()) {

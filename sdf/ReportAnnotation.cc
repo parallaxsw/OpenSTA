@@ -440,12 +440,11 @@ ReportAnnotated::roleIndex(const TimingRole *role,
   }
   else if (role->sdfRole() == TimingRole::sdfIopath())
     return count_delay;
-  else {
-    if (role->isTimingCheck()
-        && (role == TimingRole::latchSetup() || role == TimingRole::latchHold()))
-      role = role->genericRole();
+  else if (role == TimingRole::latchSetup()
+           || role == TimingRole::latchHold())
+    return role->genericRole()->index();
+  else
     return role->index();
-  }
 }
 
 void

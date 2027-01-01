@@ -93,14 +93,17 @@ protected:
   void writeIopathTrailer();
   void writeTimingChecks(const Instance *inst,
                          bool &inst_header);
-  void ensureTimingCheckheaders(bool &check_header,
-                                const Instance *inst,
+  void ensureTimingCheckheaders(const Instance *inst,
+                                bool &check_header,
                                 bool &inst_header);
-  void writeCheck(Edge *edge,
-                  std::string_view sdf_check);
-  void writeCheck(Edge *edge,
+  void writeCheck(std::string_view sdf_check,
+                  Edge *edge,
+                  const Instance *inst,
+                  bool &check_header,
+                  bool &inst_header);
+  void writeCheck(std::string_view sdf_check,
+                  Edge *edge,
                   TimingArc *arc,
-                  std::string_view sdf_check,
                   bool use_data_edge,
                   bool use_clk_edge);
   void writeEdgeCheck(Edge *edge,
@@ -110,9 +113,20 @@ protected:
   void writeTimingCheckHeader();
   void writeTimingCheckTrailer();
   void writeWidthCheck(const Pin *pin,
-                       Edge *edge);
+                       Edge *edge,
+                       const Instance *inst,
+                       bool &check_header,
+                       bool &inst_header);
   void writePeriodCheck(const Pin *pin,
-                        float min_period);
+                        Edge *edge,
+                        const Instance *inst,
+                        bool &check_header,
+                        bool &inst_header);
+  void writePeriodCheck(const Pin *pin,
+                        float min_period,
+                        const Instance *inst,
+                        bool &check_header,
+                        bool &inst_header);
   std::string_view sdfEdge(const Transition *tr);
   void sdfDelays(const Edge *edge,
                  SdfDelays &sdf_delays,
@@ -529,7 +543,6 @@ SdfWriter::writeTimingChecks(const Instance *inst,
                              bool &inst_header)
 {
   bool check_header = false;
-
   InstancePinIterator *pin_iter = network_->pinIterator(inst);
   while (pin_iter->hasNext()) {
     Pin *pin = pin_iter->next();
@@ -539,29 +552,24 @@ SdfWriter::writeTimingChecks(const Instance *inst,
       while (edge_iter.hasNext()) {
         Edge *edge = edge_iter.next();
         const TimingRole *role = edge->role();
-        const char *sdf_check = nullptr;
         if (role == TimingRole::setup())
-          sdf_check = "SETUP";
+          writeCheck("SETUP", edge, inst, check_header, inst_header);
         else if (role == TimingRole::hold())
-          sdf_check = "HOLD";
+          writeCheck("HOLD", edge, inst, check_header, inst_header);
         else if (role == TimingRole::recovery())
-          sdf_check = "RECOVERY";
+          writeCheck("RECOVERY", edge, inst, check_header, inst_header);
         else if (role == TimingRole::removal())
-          sdf_check = "REMOVAL";
-        else if (role == TimingRole::width()) {
-          ensureTimingCheckheaders(check_header, inst, inst_header);
-          writeWidthCheck(pin, edge);
-        }
-        if (sdf_check) {
-          ensureTimingCheckheaders(check_header, inst, inst_header);
-          writeCheck(edge, sdf_check);
-        }
+          writeCheck("REMOVAL", edge, inst, check_header, inst_header);
+        else if (role == TimingRole::width())
+          writeWidthCheck(pin, edge, inst, check_header, inst_header);
+        else if (role == TimingRole::period())
+          writePeriodCheck(pin, edge, inst, check_header, inst_header);
       }
-      auto min_period = graph_delay_calc_->minPeriod(pin, scene_);
-      if (min_period) {
-        ensureTimingCheckheaders(check_header, inst, inst_header);
-        writePeriodCheck(pin, *min_period);
-      }
+
+      // Liberty port min_period attribute.
+      auto min_period = graph_delay_calc_->pinMinPeriod(pin, scene_);
+      if (min_period)
+        writePeriodCheck(pin, *min_period, inst, check_header, inst_header);
     }
   }
   delete pin_iter;
@@ -571,8 +579,8 @@ SdfWriter::writeTimingChecks(const Instance *inst,
 }
 
 void
-SdfWriter::ensureTimingCheckheaders(bool &check_header,
-                                    const Instance *inst,
+SdfWriter::ensureTimingCheckheaders(const Instance *inst,
+                                    bool &check_header,
                                     bool &inst_header)
 {
   if (!inst_header) {
@@ -598,9 +606,13 @@ SdfWriter::writeTimingCheckTrailer()
 }
 
 void
-SdfWriter::writeCheck(Edge *edge,
-                      std::string_view sdf_check)
+SdfWriter::writeCheck(std::string_view sdf_check,
+                      Edge *edge,
+                      const Instance *inst,
+                      bool &check_header,
+                      bool &inst_header)
 {
+  ensureTimingCheckheaders(inst, check_header, inst_header);
   TimingArcSet *arc_set = edge->timingArcSet();
   // Examine the arcs to see if the check requires clk or data edge specifiers.
   TimingArc *arcs[RiseFall::index_count][RiseFall::index_count] = 
@@ -620,7 +632,7 @@ SdfWriter::writeCheck(Edge *edge,
   else {
     // No special case; write all the checks with data and clock edge specifiers.
     for (TimingArc *arc : arc_set->arcs())
-      writeCheck(edge, arc, sdf_check, true, true);
+      writeCheck(sdf_check, edge, arc, true, true);
   }
 }
 
@@ -657,23 +669,23 @@ SdfWriter::writeEdgeCheck(Edge *edge,
     if (fuzzyEqual(rise_min, fall_min)
         && fuzzyEqual(rise_max, fall_max)) {
       // Rise/fall margins are the same, so no data edge specifier is required.
-      writeCheck(edge, arcs[clk_rf_index][RiseFall::riseIndex()],
-                 sdf_check, false, true);
+      writeCheck(sdf_check, edge, arcs[clk_rf_index][RiseFall::riseIndex()],
+                 false, true);
       return;
     }
   }
   if (arcs[clk_rf_index][RiseFall::riseIndex()])
-    writeCheck(edge, arcs[clk_rf_index][RiseFall::riseIndex()], 
-               sdf_check, true, true);
+    writeCheck(sdf_check, edge, arcs[clk_rf_index][RiseFall::riseIndex()],
+               true, true);
   if (arcs[clk_rf_index][RiseFall::fallIndex()])
-    writeCheck(edge, arcs[clk_rf_index][RiseFall::fallIndex()],
-               sdf_check, true, true);
+    writeCheck(sdf_check, edge, arcs[clk_rf_index][RiseFall::fallIndex()],
+               true, true);
 }
 
 void
-SdfWriter::writeCheck(Edge *edge,
+SdfWriter::writeCheck(std::string_view sdf_check,
+                      Edge *edge,
                       TimingArc *arc,
-                      std::string_view sdf_check,
                       bool use_data_edge,
                       bool use_clk_edge)
 {
@@ -729,8 +741,12 @@ SdfWriter::writeCheck(Edge *edge,
 
 void
 SdfWriter::writeWidthCheck(const Pin *pin,
-                           Edge *edge)
+                           Edge *edge,
+                           const Instance *inst,
+                           bool &check_header,
+                           bool &inst_header)
 {
+  ensureTimingCheckheaders(inst, check_header, inst_header);
   const std::string &cond = edge->timingArcSet()->sdfCond();
   for (TimingArc *arc : edge->timingArcSet()->arcs()) {
     sta::print(stream_, "    (WIDTH ");
@@ -751,8 +767,38 @@ SdfWriter::writeWidthCheck(const Pin *pin,
 
 void
 SdfWriter::writePeriodCheck(const Pin *pin,
-                            float min_period)
+                            Edge *edge,
+                            const Instance *inst,
+                            bool &check_header,
+                            bool &inst_header)
 {
+  ensureTimingCheckheaders(inst, check_header, inst_header);
+  const std::string &cond = edge->timingArcSet()->sdfCond();
+  for (TimingArc *arc : edge->timingArcSet()->arcs()) {
+    sta::print(stream_, "    (PERIOD ");
+    if (!cond.empty())
+      sta::print(stream_, "(COND {} ", cond);
+    sta::print(stream_, "({} {})", sdfEdge(arc->fromEdge()), sdfPortName(pin));
+    if (!cond.empty())
+      sta::print(stream_, ")");
+    sta::print(stream_, " ");
+    float min_period = delayAsFloat(graph_->arcDelay(edge, arc, arc_delay_min_index_),
+                                    MinMax::min(), this);
+    float max_period = delayAsFloat(graph_->arcDelay(edge, arc, arc_delay_max_index_),
+                                    MinMax::max(), this);
+    writeSdfTriple(min_period, max_period);
+    sta::print(stream_, ")\n");
+  }
+}
+
+void
+SdfWriter::writePeriodCheck(const Pin *pin,
+                            float min_period,
+                            const Instance *inst,
+                            bool &check_header,
+                            bool &inst_header)
+{
+  ensureTimingCheckheaders(inst, check_header, inst_header);
   std::string pin_name = sdfPortName(pin);
   sta::print(stream_, "    (PERIOD {} ", pin_name);
   writeSdfTriple(min_period, min_period);

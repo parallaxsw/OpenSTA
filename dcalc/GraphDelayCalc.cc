@@ -1911,38 +1911,44 @@ GraphDelayCalc::minPeriod(const Pin *pin,
       }
     }
   }
-  if (!exists) {
-    // Liberty port min_period attribute.
-    LibertyPort *port = network_->libertyPort(pin);
-    if (port) {
-      auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
-      Instance *inst = network_->instance(pin);
-      for (const Mode *mode : modes_) {
-        const Sdc *sdc = mode->sdc();
-        OperatingConditions *op_cond = sdc->operatingConditions(min_max);
-        const Pvt *pvt = inst ? sdc->pvt(inst, min_max) : nullptr;
-        float min_period1 = 0.0;
-        bool exists1 = false;
-        port->minPeriod(op_cond, pvt, min_period1, exists1);
-        if (exists1) {
-          if (annotation) {
-            min_period = *annotation;
-            exists = true;
-            break;
-          }
-          if (!exists
-              || min_period1 < min_period) {
-            min_period = min_period1;
-            exists = true;
-          }
-        }
-      }
-    }
-  }
-  if (exists)
+
+  auto pin_min_period = pinMinPeriod(pin, scene);
+  if (pin_min_period
+      && (!exists
+          || *pin_min_period < min_period))
+    return *pin_min_period;
+  else if (exists)
     return min_period;
   else
     return std::nullopt;
+}
+
+std::optional<float>
+GraphDelayCalc::pinMinPeriod(const Pin *pin,
+                             const Scene *scene)
+{
+  // Liberty port min_period attribute.
+  LibertyPort *link_port = network_->libertyPort(pin);
+  if (link_port) {
+    const MinMax *min_max = MinMax::max();
+    LibertyPort *port = link_port->scenePort(scene, min_max);
+    Instance *inst = network_->instance(pin);
+    const Sdc *sdc = scene->mode()->sdc();
+    OperatingConditions *op_cond = sdc->operatingConditions(min_max);
+    const Pvt *pvt = inst ? sdc->pvt(inst, min_max) : nullptr;
+    float min_period = 0.0;
+    bool exists = false;
+    port->minPeriod(op_cond, pvt, min_period, exists);
+    if (exists) {
+      const DcalcAPIndex dcalc_ap_index = scene->dcalcAnalysisPtIndex(min_max);
+      auto annotation = graph_->pinPeriodAnnotation(pin, dcalc_ap_index);
+      if (annotation)
+        return *annotation;
+      else
+        return min_period;
+    }
+  }
+  return std::nullopt;
 }
 
 ////////////////////////////////////////////////////////////////
