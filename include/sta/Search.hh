@@ -284,6 +284,7 @@ public:
                                TagGroupBldr *tag_bldr);
   void postponeLatchDataOutputs(Vertex *latch_data);
   void postponeArrivals(Vertex *vertex);
+  void loopArrivalsChanged(Vertex *vertex);
   void seedRequired(Vertex *vertex);
   void seedRequiredEnqueueFanin(Vertex *vertex);
   void seedInputDelayArrival(const Pin *pin,
@@ -541,6 +542,7 @@ protected:
                      const Sdc *sdc,
                      const MinMax *min_max);
   void deletePaths();
+  void deleteArrivals();
   // Delete with incremental tns/wns update.
   void deletePathsIncr(Vertex *vertex);
   TagGroup *findTagGroup(TagGroupBldr *tag_bldr);
@@ -651,7 +653,12 @@ protected:
 
   // Arrivals to queue on the next search pass.
   VertexSet pending_arrivals_;
+  // Fanout of disabled loop edges with changed arrivals.
+  VertexSet loop_arrivals_;
   std::mutex pending_arrivals_lock_;
+  // Incremental search passes for changed loop arrivals before searching
+  // from scratch.
+  static constexpr int loop_pass_max_ = 10;
 
   VertexSet endpoints_;
   bool endpoints_initialized_ = false;
