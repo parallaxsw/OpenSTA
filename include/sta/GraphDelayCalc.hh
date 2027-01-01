@@ -249,6 +249,8 @@ protected:
                        FindVertexDelays *visitor);
   DrvrLoadSlews loadSlews(const LoadPinIndexMap &load_pin_index_map);
   void enqueueCheckEdges(Vertex *vertex);
+  void enqueueLoopEdges(Vertex *vertex);
+  void enqueueLoopEdge(Edge *edge);
   bool loadSlewChanged(Vertex *load_vertex,
                        DrvrLoadSlews &load_slews_prev,
                        const LoadPinIndexMap &load_pin_index_map);
@@ -298,8 +300,8 @@ protected:
                              const RiseFall *drvr_rf,
                              const Scene *scene,
                              const MinMax *min_max);
-  void findLatchEdgeDelays(Edge *edge,
-                           FindVertexDelays &visitor);
+  void findLatchLoopEdgeDelays(Edge *edge,
+                               FindVertexDelays &visitor);
   void findCheckEdgeDelays(Edge *edge,
                            ArcDelayCalc *arc_delay_calc,
                            FindVertexDelays &visitor);
@@ -342,9 +344,9 @@ protected:
   VertexSet invalid_delays_;
   // Timing check edges with invalid delays.
   EdgeSet invalid_check_edges_;
-  // Latch D->Q edges with invalid delays.
-  EdgeSet invalid_latch_edges_;
-  // shared by invalid_check_edges_ and invalid_latch_edges_
+  // Latch D->Q and disabled loop edges with invalid delays.
+  EdgeSet invalid_latch_loop_edges_;
+  // shared by invalid_check_edges_ and invalid_latch_loop_edges_
   std::mutex invalid_edge_lock_;
   SearchPred *search_pred_;
   SearchPred *search_non_latch_pred_;
