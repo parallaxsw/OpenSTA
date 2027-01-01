@@ -322,6 +322,8 @@ CheckCrpr::hasMultipleClkFanins(Vertex *vertex)
       const Edge *edge = edge_iter.next();
       const TagGroup *tag_group = search_->tagGroup(edge->from(graph_));
       if (!edge->role()->isTimingCheck()
+          // Drivers of a multi-driver net do not reconverge.
+          && !edge->isWire()
           && tag_group && tag_group->hasClkTag())
         clk_fanin_count++;
     }
@@ -377,11 +379,22 @@ CheckCrpr::worstSkew(const Path *src_clk_path,
     const MinMax *min_max = clk_path->minMax(this);
     std::vector<std::pair<const Path*, float>> fanins;
     if (hasMultipleClkFanins(clk_vertex)) {
-      ClkFaninVisitor visitor(clk_path, this);
-      visitor.visitFaninPaths(clk_vertex, false);
-      fanins = visitor.fanins();
+      if (clk_path->clkInfo(this)->isGenClkSrcPath()) {
+        // Only one generated clock source path is kept at each pin,
+        // so use the fanins of the master clock path.
+        const Path *master_path = masterClkPath(clk_path);
+        if (master_path)
+          fanins.emplace_back(master_path,
+                              delayAsFloat(clk_path->arrival(), min_max, this)
+                              - delayAsFloat(master_path->arrival(), min_max, this));
+      }
+      else {
+        ClkFaninVisitor visitor(clk_path, this);
+        visitor.visitFaninPaths(clk_vertex, false);
+        fanins = visitor.fanins();
+      }
     }
-    else {
+    if (fanins.empty()) {
       const Path *prev_path = clk_path->prevPath();
       if (prev_path && !prev_path->isNull())
         fanins.emplace_back(prev_path,
@@ -402,6 +415,24 @@ CheckCrpr::worstSkew(const Path *src_clk_path,
   }
   worst_skews[{src_clk_path, tgt_clk_path}] = worst_skew;
   return worst_skew;
+}
+
+// Find the master clk path at the same pin as a generated clock source path.
+const Path *
+CheckCrpr::masterClkPath(const Path *genclk_src_path)
+{
+  VertexPathIterator path_iter(genclk_src_path->vertex(this),
+                               genclk_src_path->scene(this),
+                               genclk_src_path->minMax(this),
+                               genclk_src_path->transition(this),
+                               this);
+  while (path_iter.hasNext()) {
+    const Path *path = path_iter.next();
+    if (path->isClock(this)
+        && path->clkEdge(this) == genclk_src_path->clkEdge(this))
+      return path;
+  }
+  return nullptr;
 }
 
 // Positive skew reduces the slack.
