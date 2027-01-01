@@ -1,0 +1,5 @@
+Warning 1651: spef_swap_hier_drvr.spef line 29, d2/Z not connected to net n1.
+d1 Pi model C2=0.00 Rpi=0.10 C1=44.87, Ceff=44.87
+d2 Pi model C2=0.00 Rpi=0.10 C1=41.95, Ceff=41.95
+d2 Pi model C2=0.00 Rpi=0.10 C1=40.97, Ceff=40.97
+d2 Pi model C2=0.00 Rpi=0.10 C1=40.00, Ceff=40.00

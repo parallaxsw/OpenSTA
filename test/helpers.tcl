@@ -45,3 +45,9 @@ proc make_result_dir { dirname } {
 proc sort_objects { objects } {
   return [sta::sort_by_full_name $objects]
 }
+
+# Report the reduced parasitics of the driver of a buffer.
+proc report_buffer_pi_model { inst } {
+  with_output_to_variable dcalc "report_dcalc -from $inst/A -to $inst/Z -max"
+  puts "$inst [lindex [regexp -inline {Pi model[^\n]*} $dcalc] 0]"
+}
