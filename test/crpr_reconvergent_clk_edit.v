@@ -8,4 +8,5 @@ module top (clk, d, q);
   DFFHQx4_ASAP7_75t_R r1 (.CLK(x1), .D(d), .Q(q1));
   DFFHQx4_ASAP7_75t_R r2 (.CLK(gclk), .D(q1), .Q(q));
   DHLx1_ASAP7_75t_R l1 (.CLK(gclk), .D(q1), .Q());
+  DHLx1_ASAP7_75t_R l2 (.CLK(gclk), .D(q1), .Q());
 endmodule

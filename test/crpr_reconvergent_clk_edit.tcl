@@ -18,6 +18,12 @@ set_assigned_delay -cell -from by1/A -to by1/Y 52 -min
 report_clock_skew
 delete_instance l1
 report_worst_slack -min
+# and after all arrivals are invalid
+set_assigned_delay -cell -from by1/A -to by1/Y 49 -max
+report_clock_skew
+set_timing_derate -late 1.6
+delete_instance l2
+report_worst_slack -min
 # clock path that is not the earliest or latest removed
 disconnect_pin y1 g1/B
 report_worst_slack -min

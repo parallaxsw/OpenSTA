@@ -1,4 +1,4 @@
-worst slack min -45.32
+worst slack min -45.67
 Clock clk
   75.00 source latency r1/CLK ^
  -30.00 target latency l1/CLK v
@@ -6,12 +6,20 @@ Clock clk
 --------------
   44.00 setup skew
 
-worst slack min -41.96
-worst slack min 5.04
+worst slack min -42.32
+Clock clk
+  75.00 source latency r1/CLK ^
+ -30.00 target latency l2/CLK v
+  -1.00 CRPR
+--------------
+  44.00 setup skew
+
+worst slack min -49.36
+worst slack min 4.04
 min_delay/hold group clk
 
                                      Required  Actual
 Endpoint                               Delay   Delay   Slack
 ------------------------------------------------------------
-r2/D (DFFHQx4_ASAP7_75t_R)             51.52   56.56    5.04 (MET)
+r2/D (DFFHQx4_ASAP7_75t_R)             52.52   56.56    4.04 (MET)
 

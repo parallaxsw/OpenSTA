@@ -747,7 +747,6 @@ Search::deleteVertexBefore(Vertex *vertex)
     arrival_iter_->deleteVertexBefore(vertex);
     invalid_arrivals_.erase(vertex);
     filtered_arrivals_.erase(vertex);
-    pending_arrivals_.erase(vertex);
   }
   if (requireds_exist_) {
     required_iter_->deleteVertexBefore(vertex);
@@ -757,6 +756,7 @@ Search::deleteVertexBefore(Vertex *vertex)
   if (endpoints_initialized_)
     endpoints_.erase(vertex);
   invalid_endpoints_.erase(vertex);
+  pending_arrivals_.erase(vertex);
 }
 
 void
