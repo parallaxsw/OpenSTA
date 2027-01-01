@@ -233,6 +233,7 @@ record_public_tests {
   power_leakage_when_output
   power_seq_state_leakage
   power_annotated_clock
+  power_annotation_count
   power_slew_limit
   power_test_cell_port
   power_unannotated_output

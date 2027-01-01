@@ -302,7 +302,7 @@ protected:
   // Referenced BDD of the states not covered by any when condition.
   DdNode *uncoveredBdd(const std::vector<FuncExpr *> &whens,
                        const Instance *inst);
-  size_t pinCount();
+  PinSeq findUnannotatedPins() const;
 
 private:
   const Scene *scene_{nullptr};

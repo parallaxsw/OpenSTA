@@ -2286,9 +2286,8 @@ Power::reportActivityAnnotation(bool report_unannotated,
     report_->report("saif        {:>5}", saif_count);
   if (input_count > 0)
     report_->report("input       {:>5}", input_count);
-  size_t pin_count = pinCount();
-  size_t unannotated_count = pin_count - vcd_count - saif_count - input_count;
-  report_->report("unannotated {:>5}", unannotated_count);
+  PinSeq unannotated_pins = findUnannotatedPins();
+  report_->report("unannotated {:>5}", unannotated_pins.size());
 
   if (report_annotated) {
     PinSeq annotated_pins;
@@ -2304,19 +2303,6 @@ Power::reportActivityAnnotation(bool report_unannotated,
     }
   }
   if (report_unannotated) {
-    PinSeq unannotated_pins;
-    PinIterator *pin_iter = network_->pinIterator();
-    while (pin_iter->hasNext()) {
-      const Pin *pin = pin_iter->next();
-      LibertyPort *liberty_port = sdc_network_->libertyPort(pin);
-      if (!network_->direction(pin)->isInternal()
-          && !network_->direction(pin)->isPowerGround()
-          && !(liberty_port && liberty_port->isPwrGnd())
-          && !user_activity_map_.contains(pin))
-        unannotated_pins.push_back(pin);
-    }
-    delete pin_iter;
-
     sort(unannotated_pins, PinPathNameLess(sdc_network_));
     report_->report("Unannotated pins:");
     for (const Pin *pin : unannotated_pins) {
@@ -2325,26 +2311,23 @@ Power::reportActivityAnnotation(bool report_unannotated,
   }
 }
 
-// leaf pins - internal pins - power/ground pins + top instance pins
-size_t
-Power::pinCount()
+// Top instance and leaf pins that are not internal or power/ground.
+PinSeq
+Power::findUnannotatedPins() const
 {
-  size_t count = 0;
+  PinSeq unannotated_pins;
   PinIterator *pin_iter = network_->pinIterator();
   while (pin_iter->hasNext()) {
     const Pin *pin = pin_iter->next();
-    if (network_->isTopLevelPort(pin))
-      count++;
-    else {
-      LibertyPort *liberty_port = sdc_network_->libertyPort(pin);
-      if (!network_->direction(pin)->isInternal()
-          && !network_->direction(pin)->isPowerGround()
-          && !(liberty_port && liberty_port->isPwrGnd()))
-        count++;
-    }
+    LibertyPort *liberty_port = sdc_network_->libertyPort(pin);
+    if (!network_->direction(pin)->isInternal()
+        && !network_->direction(pin)->isPowerGround()
+        && !(liberty_port && liberty_port->isPwrGnd())
+        && !user_activity_map_.contains(pin))
+      unannotated_pins.push_back(pin);
   }
   delete pin_iter;
-  return count;
+  return unannotated_pins;
 }
 
 float
