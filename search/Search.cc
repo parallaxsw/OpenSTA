@@ -756,6 +756,7 @@ Search::deleteVertexBefore(Vertex *vertex)
   if (endpoints_initialized_)
     endpoints_.erase(vertex);
   invalid_endpoints_.erase(vertex);
+  pending_arrivals_.erase(vertex);
 }
 
 void
@@ -1090,6 +1091,8 @@ Search::findArrivals2(Level level)
   deleteTagsPrev();
   if (arrival_count > 0)
     deleteUnusedTagGroups();
+  if (reconvergent_clk_changed_.exchange(false))
+    reconvergentClksInvalid();
   stats.report("Find arrivals");
   debugPrint(debug_, "search", 1, "found {} arrivals", arrival_count);
   debugPrint(debug_, "arrival_count", 1, "found {} arrivals", arrival_count);
@@ -1201,6 +1204,14 @@ ArrivalVisitor::visit(Vertex *vertex,
   seedArrivals(vertex);
 
   bool is_clk = tag_bldr_->hasClkTag();
+  if (crpr_active_) {
+    const TagGroup *prev_tag_group = search_->tagGroup(vertex);
+    if (is_clk
+        ? search_->checkCrpr()->hasReconvergentClk(vertex)
+        // Clock paths were removed.
+        : (prev_tag_group && prev_tag_group->hasClkTag()))
+      search_->reconvergentClkChanged();
+  }
   bool arrivals_changed = search_->arrivalsChanged(vertex, tag_bldr_);
   // If vertex is a latch data input arrival that changed from the
   // previous eval pass enqueue the latch outputs to be re-evaled on the
@@ -1457,6 +1468,28 @@ Search::postponeLatchDataOutputs(Vertex *latch_data)
       Vertex *out_vertex = edge->to(graph_);
       LockGuard lock(pending_arrivals_lock_);
       pending_arrivals_.insert(out_vertex);
+    }
+  }
+}
+
+void
+Search::reconvergentClkChanged()
+{
+  reconvergent_clk_changed_.store(true, std::memory_order_relaxed);
+}
+
+// Crpr depends on all of the reconvergent clock paths, so slacks and latch
+// output arrivals can change when the clock arrivals at the registers do not.
+void
+Search::reconvergentClksInvalid()
+{
+  requiredsInvalid();
+  for (Vertex *clk_vertex : graph_->regClkVertices()) {
+    VertexOutEdgeIterator edge_iter(clk_vertex, graph_);
+    while (edge_iter.hasNext()) {
+      Edge *edge = edge_iter.next();
+      if (edge->role() == TimingRole::latchEnToQ())
+        postponeArrivals(edge->to(graph_));
     }
   }
 }

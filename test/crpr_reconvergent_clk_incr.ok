@@ -1,0 +1,11 @@
+worst slack min 17.24
+tns min 0.00
+worst slack min 9.00
+tns min 0.00
+min_delay/hold group clk
+
+                                     Required  Actual
+Endpoint                               Delay   Delay   Slack
+------------------------------------------------------------
+r2/D (DFFHQx4_ASAP7_75t_R)             87.98   96.98    9.00 (MET)
+

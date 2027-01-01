@@ -284,6 +284,7 @@ public:
                                TagGroupBldr *tag_bldr);
   void postponeLatchDataOutputs(Vertex *latch_data);
   void postponeArrivals(Vertex *vertex);
+  void reconvergentClkChanged();
   void seedRequired(Vertex *vertex);
   void seedRequiredEnqueueFanin(Vertex *vertex);
   void seedInputDelayArrival(const Pin *pin,
@@ -556,6 +557,7 @@ protected:
                  // Return values.
                  SlackSeq &slacks);
   void wnsTnsPreamble();
+  void reconvergentClksInvalid();
   void worstSlackPreamble();
   void deleteWorstSlacks();
   void updateWorstSlacks(Vertex *vertex,
@@ -598,6 +600,8 @@ protected:
   bool arrivals_seeded_ = false;
   // Set by incremental edits, including parallel delay calculation.
   std::atomic<bool> genclk_arrivals_invalid_{false};
+  // Set by parallel arrival search.
+  std::atomic<bool> reconvergent_clk_changed_{false};
   // Vertices with invalid arrival times to update and search from.
   VertexSet invalid_arrivals_;
   std::mutex invalid_arrivals_lock_;
