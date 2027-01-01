@@ -1,0 +1,13 @@
+Startpoint                           Endpoint                                 Slack
+----------------------------------------------------------------------------------
+r2/Q (DFF_X1)                        sink/D (DFF_X1)                         0.8128
+r1/Q (DFF_X1)                        sink/D (DFF_X1)                         0.8152
+r3/Q (DFF_X1)                        sink/D (DFF_X1)                         0.8561
+
+Startpoint                           Endpoint                                 Slack
+----------------------------------------------------------------------------------
+r3/Q (DFF_X1)                        sink/D (DFF_X1)                         0.7788
+r2/Q (DFF_X1)                        sink/D (DFF_X1)                         0.8128
+r1/Q (DFF_X1)                        sink/D (DFF_X1)                         0.8152
+
+No paths found.
