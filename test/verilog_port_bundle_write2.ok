@@ -1,0 +1,11 @@
+module top (p);
+ inout [1:0] p;
+
+ wire a;
+ wire y;
+
+ INV_X1 g (.A(a),
+    .ZN(y));
+ assign a = p[1];
+ assign p[0] = y;
+endmodule

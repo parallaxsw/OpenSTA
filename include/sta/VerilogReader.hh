@@ -27,6 +27,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Format.hh"
@@ -211,12 +212,20 @@ protected:
   Port *makeCellPort(Cell *cell,
                      VerilogModule *module,
                      const std::string &port_name);
-  void makeNamedPortRefCellPorts(Cell *cell,
-                                 VerilogModule *module,
-                                 VerilogNet *mod_port,
-                                 StringSet &port_names);
+  void makeNamedPortRefCellPort(Cell *cell,
+                                VerilogModule *module,
+                                VerilogNet *mod_port,
+                                StringSet &signal_names);
+  std::pair<VerilogDcl*, std::string>
+  signalDeclaration(VerilogModule *module,
+                    const std::string &net_name);
+  std::vector<Port*> portBits(Port *port);
   void checkModuleDcls(VerilogModule *module,
-                       std::set<std::string> &port_names);
+                       std::set<std::string> &signal_names);
+  void makeTopPin(Instance *top_instance,
+                  Port *port,
+                  const std::string &net_name,
+                  VerilogBindingTbl *bindings);
   void makeModuleInstBody(VerilogModule *module,
                           Instance *inst,
                           VerilogBindingTbl *bindings,
@@ -231,6 +240,9 @@ protected:
                        VerilogModule *parent_module,
                        VerilogBindingTbl *parent_bindings);
   void bindGlobalNets(VerilogBindingTbl *bindings);
+  void makeNamedPortTerms(Instance *inst,
+                          VerilogModule *module,
+                          VerilogBindingTbl *bindings);
   void makeNamedInstPins1(Cell *cell,
                           Instance *inst,
                           VerilogModuleInst *mod_inst,

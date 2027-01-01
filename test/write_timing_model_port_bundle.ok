@@ -29,6 +29,13 @@ library (top_model) {
     variable_1 : total_output_net_capacitance;
     index_1("0.36562,  1.89781,  3.79562,  7.59125,  15.18250,  30.36500,  60.73000");
   }
+  type ("q") {
+    base_type : array;
+    data_type : bit;
+    bit_width : 2;
+    bit_from : 1;
+    bit_to : 0;
+  }
 
   cell ("top_model") {
     area : 9.044 
@@ -109,9 +116,11 @@ library (top_model) {
         }
       }
     }
-    bundle("q") {
-      members("q1", "q0");
-    pin("q1") {
+    bus("q") {
+      bus_type : "q";
+      direction : output;
+      capacitance : 0.0000;
+    pin("q[1]") {
       direction : output;
       capacitance : 0.0000;
       max_transition : 0.199;
@@ -137,7 +146,7 @@ library (top_model) {
         }
       }
     }
-    pin("q0") {
+    pin("q[0]") {
       direction : output;
       capacitance : 0.0000;
       max_transition : 0.199;
@@ -167,5 +176,5 @@ library (top_model) {
   }
 
 }
-x1 u/q1
-x0 u/q0
+x1 u/q[1]
+x0 u/q[0]
