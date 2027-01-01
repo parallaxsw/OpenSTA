@@ -1,0 +1,14 @@
+input           8
+unannotated     2
+Annotated pins:
+ user a
+ user sub1/in
+ user sub1/out1
+ user sub1/out2
+ user sub1/u1/A
+ user sub1/u1/Y
+ user sub1/u2/A
+ user sub1/u2/Y
+Unannotated pins:
+ z1
+ z2
