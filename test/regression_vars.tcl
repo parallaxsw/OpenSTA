@@ -164,6 +164,7 @@ record_public_tests {
   disconnect_mcp_pin
   dmp_two_pole_load_delay
   dmp_two_pole_reduce
+  dynamic_loop_breaking_incr
   equiv_cells_ff_latch
   fanin_empty_list
   fanout_empty_list

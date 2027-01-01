@@ -243,6 +243,7 @@ Search::Search(StaState *sta) :
   tag_groups_(new TagGroup *[tag_group_capacity_]),
   tag_group_set_(new TagGroupSet(tag_group_capacity_)),
   pending_arrivals_(graph_),
+  loop_arrivals_(graph_),
   endpoints_(graph_),
   invalid_endpoints_(graph_),
 
@@ -307,6 +308,7 @@ Search::clear()
   deletePaths();
   deleteTags();
   pending_arrivals_.clear();
+  loop_arrivals_.clear();
   deleteFilter();
   found_downstream_clk_pins_ = false;
 }
@@ -756,6 +758,8 @@ Search::deleteVertexBefore(Vertex *vertex)
   if (endpoints_initialized_)
     endpoints_.erase(vertex);
   invalid_endpoints_.erase(vertex);
+  pending_arrivals_.erase(vertex);
+  loop_arrivals_.erase(vertex);
 }
 
 void
@@ -785,28 +789,34 @@ Search::arrivalsInvalid()
 {
   if (arrivals_exist_) {
     debugPrint(debug_, "search", 1, "arrivals invalid");
-    // Delete paths to make sure no state is left over.
-    // For example, set_disable_timing strands a vertex, which means
-    // the search won't revisit it to clear the previous arrival.
-    deletePathGroups();
-    deletePaths();
-    deleteTags();
-    for (const Mode *mode : modes_)
-      mode->genclks()->clear();
-    genclk_arrivals_invalid_ = false;
+    deleteArrivals();
     deleteFilter();
-    arrivals_seeded_ = false;
-    requireds_exist_ = false;
-    requireds_seeded_ = false;
-    arrival_iter_->clear();
-    required_iter_->clear();
-    // No need to keep track of incremental updates any more.
-    invalid_arrivals_.clear();
-    invalid_requireds_.clear();
-    tns_exists_ = false;
-    clearWorstSlack();
-    invalid_tns_.clear();
   }
+}
+
+void
+Search::deleteArrivals()
+{
+  // Delete paths to make sure no state is left over.
+  // For example, set_disable_timing strands a vertex, which means
+  // the search won't revisit it to clear the previous arrival.
+  deletePathGroups();
+  deletePaths();
+  deleteTags();
+  for (const Mode *mode : modes_)
+    mode->genclks()->clear();
+  genclk_arrivals_invalid_ = false;
+  arrivals_seeded_ = false;
+  requireds_exist_ = false;
+  requireds_seeded_ = false;
+  arrival_iter_->clear();
+  required_iter_->clear();
+  // No need to keep track of incremental updates any more.
+  invalid_arrivals_.clear();
+  invalid_requireds_.clear();
+  tns_exists_ = false;
+  clearWorstSlack();
+  invalid_tns_.clear();
 }
 
 void
@@ -1042,6 +1052,8 @@ Search::findAllArrivals(bool thru_latches)
   arrival_visitor_->init(false, false, eval_pred_);
   arrival_iter_->ensureSize();
 
+  bool incremental = arrivals_seeded_;
+  int loop_pass_count = 0;
   bool have_pending_arrivals = false;
   // Iterate until data arrivals at all latches stop changing.
   for (int pass = 1;
@@ -1050,6 +1062,23 @@ Search::findAllArrivals(bool thru_latches)
     debugPrint(debug_, "search", 1, "find arrivals pass {}", pass);
 
     findArrivals1(levelize_->maxLevel());
+
+    if (incremental && !loop_arrivals_.empty()) {
+      if (++loop_pass_count > loop_pass_max_) {
+        // Arrivals do not converge on loops that are not broken by loop
+        // exceptions, so search from scratch.
+        debugPrint(debug_, "search", 1, "loop arrivals do not converge");
+        deleteArrivals();
+        ensureGenclkInsertionDelays();
+        arrival_visitor_->init(false, false, eval_pred_);
+        incremental = false;
+        pending_arrivals_.clear();
+        findArrivals1(levelize_->maxLevel());
+      }
+      else
+        pending_arrivals_.insert(loop_arrivals_.begin(), loop_arrivals_.end());
+    }
+    loop_arrivals_.clear();
 
     have_pending_arrivals = !pending_arrivals_.empty();
     for (Vertex *vertex : pending_arrivals_)
@@ -1210,11 +1239,14 @@ ArrivalVisitor::visit(Vertex *vertex,
 
   if ((always_to_endpoints_ || arrivals_changed)) {
     graph_->visitFanoutEdges(vertex, search_adj_,
-                             [this, vertex] (Edge *edge,
-                                             Vertex *fanout) {
+                             [this, vertex, arrivals_changed] (Edge *edge,
+                                                               Vertex *fanout) {
                                if (edge->isDisabledLoop()) {
                                  if (hasPendingLoopPaths(edge))
                                    search_->postponeArrivals(fanout);
+                                 else if (arrivals_changed
+                                          && variables_->dynamicLoopBreaking())
+                                   search_->loopArrivalsChanged(fanout);
                                }
                                else if (clks_only_ && vertex->isRegClk())
                                  search_->arrivalInvalid(fanout);
@@ -1466,6 +1498,13 @@ Search::postponeArrivals(Vertex *vertex)
 {
   LockGuard lock(pending_arrivals_lock_);
   pending_arrivals_.insert(vertex);
+}
+
+void
+Search::loopArrivalsChanged(Vertex *vertex)
+{
+  LockGuard lock(pending_arrivals_lock_);
+  loop_arrivals_.insert(vertex);
 }
 
 void
