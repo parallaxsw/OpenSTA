@@ -747,6 +747,7 @@ Search::deleteVertexBefore(Vertex *vertex)
     arrival_iter_->deleteVertexBefore(vertex);
     invalid_arrivals_.erase(vertex);
     filtered_arrivals_.erase(vertex);
+    pending_arrivals_.erase(vertex);
   }
   if (requireds_exist_) {
     required_iter_->deleteVertexBefore(vertex);
@@ -1203,9 +1204,14 @@ ArrivalVisitor::visit(Vertex *vertex,
   seedArrivals(vertex);
 
   bool is_clk = tag_bldr_->hasClkTag();
-  if (is_clk && crpr_active_
-      && search_->checkCrpr()->hasMultipleClkFanins(vertex))
-    search_->reconvergentClkChanged();
+  if (crpr_active_) {
+    const TagGroup *prev_tag_group = search_->tagGroup(vertex);
+    if (is_clk
+        ? search_->checkCrpr()->hasReconvergentClk(vertex)
+        // Clock paths were removed.
+        : (prev_tag_group && prev_tag_group->hasClkTag()))
+      search_->reconvergentClkChanged();
+  }
   bool arrivals_changed = search_->arrivalsChanged(vertex, tag_bldr_);
   // If vertex is a latch data input arrival that changed from the
   // previous eval pass enqueue the latch outputs to be re-evaled on the

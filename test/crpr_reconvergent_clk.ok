@@ -108,3 +108,39 @@ Path Type: max
          -14.32   slack (VIOLATED)
 
 
+Startpoint: r1 (rising edge-triggered flip-flop clocked by clk)
+Endpoint: r2 (rising edge-triggered flip-flop clocked by gclk)
+Path Group: gclk
+Path Type: min
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00   clock clk (rise edge)
+   0.00    0.00   clock source latency
+   0.00    0.00 ^ clk (in)
+  10.29   10.29 ^ bx1/Y (BUFx2_ASAP7_75t_R)
+  12.19   22.48 ^ bx2/Y (BUFx2_ASAP7_75t_R)
+  13.46   35.93 ^ bx3/Y (BUFx2_ASAP7_75t_R)
+   0.00   35.93 ^ r1/CLK (DFFHQx4_ASAP7_75t_R)
+  51.45   87.39 v r1/Q (DFFHQx4_ASAP7_75t_R)
+   0.00   87.39 v r2/D (DFFHQx4_ASAP7_75t_R)
+          87.39   data arrival time
+
+   0.00    0.00   clock gclk (rise edge)
+   0.00    0.00   clock source latency
+   0.00    0.00 ^ clk (in)
+  15.82   15.82 ^ bx1/Y (BUFx2_ASAP7_75t_R)
+  18.90   34.73 ^ bx2/Y (BUFx2_ASAP7_75t_R)
+  21.40   56.12 ^ bx3/Y (BUFx2_ASAP7_75t_R)
+  23.74   79.86 ^ g1/Y (AND2x2_ASAP7_75t_R)
+   0.00   79.86 ^ r2/CLK (DFFHQx4_ASAP7_75t_R)
+  -3.70   76.16   clock reconvergence pessimism
+  12.18   88.34   library hold time
+          88.34   data required time
+---------------------------------------------------------
+          88.34   data required time
+         -87.39   data arrival time
+---------------------------------------------------------
+          -0.95   slack (VIOLATED)
+
+

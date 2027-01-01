@@ -10,3 +10,7 @@ set_timing_derate -late 1.2
 report_checks -path_delay min -from r1/CLK -to r2/D -format full_clock_expanded
 report_checks -path_delay max -from r1/CLK -to r2/D -format full_clock_expanded
 report_checks -path_delay max -from r4/CLK -to r5/D -format full_clock_expanded
+# generated clock at the gate where the clock reconverges
+create_generated_clock -name gclk -source clk -divide_by 1 g1/Y
+set_propagated_clock gclk
+report_checks -path_delay min -from r1/CLK -to r2/D -format full_clock_expanded

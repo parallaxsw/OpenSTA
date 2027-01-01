@@ -150,6 +150,7 @@ record_public_tests {
   clock_delete_inst
   cmd_file_line
   crpr_reconvergent_clk
+  crpr_reconvergent_clk_edit
   crpr_reconvergent_clk_incr
   dcalc_cond_disabled_slew
   dcalc_incr_annotated_load_slew

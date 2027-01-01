@@ -66,8 +66,8 @@ public:
                        // Return values.
                        Crpr &crpr,
                        Pin *&crpr_pin);
-  // Gate output with more than one clock fanin.
-  bool hasMultipleClkFanins(Vertex *vertex);
+  // Gate output with more than one fanin from the same propagated clock.
+  bool hasReconvergentClk(Vertex *vertex);
 
 private:
   void clkPathPrev(const Path *path,
@@ -112,7 +112,6 @@ private:
                   const Path *tgt_clk_path,
                   bool same_pin,
                   CrprSkewMap &worst_skews);
-  const Path *masterClkPath(const Path *genclk_src_path);
   float clkSkew(const Path *src_clk_path,
                 const Path *tgt_clk_path);
 };

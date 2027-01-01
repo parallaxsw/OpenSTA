@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath> // abs
+#include <set>
 
 #include "ClkInfo.hh"
 #include "Debug.hh"
@@ -243,6 +244,29 @@ CheckCrpr::findCrpr(const Path *src_clk_path,
   }
 }
 
+// Override EvalPred::searchTo to search to generated clock pin.
+class GenclkSrcFaninPred : public EvalPred
+{
+public:
+  GenclkSrcFaninPred(const StaState *sta);
+  bool searchTo(const Vertex *to_vertex,
+                const Mode *mode) const override;
+  using EvalPred::searchTo;
+};
+
+GenclkSrcFaninPred::GenclkSrcFaninPred(const StaState *sta) :
+  EvalPred(sta)
+{
+}
+
+bool
+GenclkSrcFaninPred::searchTo(const Vertex *to_vertex,
+                             const Mode *mode) const
+{
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+  return SearchPred0::searchTo(to_vertex, mode);
+}
+
 // Clock paths that reach a pin thru different fanins share a tag so only the
 // path with the worst arrival is kept, but a path with an earlier common pin
 // can have the worst slack because it has less crpr.
@@ -250,6 +274,7 @@ class ClkFaninVisitor : public PathVisitor
 {
 public:
   ClkFaninVisitor(const Path *path,
+                  SearchPred *pred,
                   const StaState *sta);
   VertexVisitor *copy() const override;
   void visit(Vertex *) override {}
@@ -276,8 +301,9 @@ private:
 };
 
 ClkFaninVisitor::ClkFaninVisitor(const Path *path,
+                                 SearchPred *pred,
                                  const StaState *sta) :
-  PathVisitor(sta),
+  PathVisitor(pred, false, sta),
   path_(path)
 {
 }
@@ -285,7 +311,7 @@ ClkFaninVisitor::ClkFaninVisitor(const Path *path,
 VertexVisitor *
 ClkFaninVisitor::copy() const
 {
-  return new ClkFaninVisitor(path_, this);
+  return new ClkFaninVisitor(path_, pred_, this);
 }
 
 bool
@@ -299,36 +325,54 @@ ClkFaninVisitor::visitFromToPath(const Pin *,
                                  TimingArc *,
                                  ArcDelay,
                                  Vertex *,
-                                 const RiseFall *,
+                                 const RiseFall *to_rf,
                                  Tag *to_tag,
                                  Arrival &to_arrival,
                                  const MinMax *min_max)
 {
   if (from_tag->isClock()
       && min_max == path_->minMax(this)
-      && Tag::matchCrpr(to_tag, path_->tag(this)))
+      // Only one generated clock source path is kept at each pin,
+      // so use the fanin paths of the master clock.
+      && (path_->clkInfo(this)->isGenClkSrcPath()
+          ? (to_tag->scene() == path_->scene(this)
+             && to_rf == path_->transition(this)
+             && to_tag->clkEdge() == path_->clkEdge(this))
+          : Tag::matchCrpr(to_tag, path_->tag(this))))
     fanins_.emplace_back(from_path, delayAsFloat(to_arrival, min_max, this)
                          - delayAsFloat(from_arrival, min_max, this));
   return true;
 }
 
 bool
-CheckCrpr::hasMultipleClkFanins(Vertex *vertex)
+CheckCrpr::hasReconvergentClk(Vertex *vertex)
 {
-  int clk_fanin_count = 0;
   if (!graph_->hasFaninOne(vertex)) {
+    std::set<const Clock*> fanin_clks;
     VertexInEdgeIterator edge_iter(vertex, graph_);
-    while (edge_iter.hasNext() && clk_fanin_count < 2) {
+    while (edge_iter.hasNext()) {
       const Edge *edge = edge_iter.next();
-      const TagGroup *tag_group = search_->tagGroup(edge->from(graph_));
+      Vertex *from_vertex = edge->from(graph_);
+      const TagGroup *tag_group = search_->tagGroup(from_vertex);
       if (!edge->role()->isTimingCheck()
           // Drivers of a multi-driver net do not reconverge.
           && !edge->isWire()
-          && tag_group && tag_group->hasClkTag())
-        clk_fanin_count++;
+          && tag_group && tag_group->hasClkTag()) {
+        std::set<const Clock*> edge_clks;
+        VertexPathIterator path_iter(from_vertex, this);
+        while (path_iter.hasNext()) {
+          const Path *path = path_iter.next();
+          if (path->isClock(this) && path->clkInfo(this)->isPropagated())
+            edge_clks.insert(path->clock(this));
+        }
+        for (const Clock *clk : edge_clks) {
+          if (!fanin_clks.insert(clk).second)
+            return true;
+        }
+      }
     }
   }
-  return clk_fanin_count > 1;
+  return false;
 }
 
 bool
@@ -337,7 +381,7 @@ CheckCrpr::hasReconvergentFanin(const Path *clk_path,
 {
   const Path *path = clk_path;
   while (path && !path->isNull() && path->pin(this) != crpr_pin) {
-    if (hasMultipleClkFanins(path->vertex(this)))
+    if (hasReconvergentClk(path->vertex(this)))
       return true;
     path = path->prevPath();
   }
@@ -378,21 +422,14 @@ CheckCrpr::worstSkew(const Path *src_clk_path,
     Vertex *clk_vertex = src_fanin ? src_vertex : tgt_vertex;
     const MinMax *min_max = clk_path->minMax(this);
     std::vector<std::pair<const Path*, float>> fanins;
-    if (hasMultipleClkFanins(clk_vertex)) {
-      if (clk_path->clkInfo(this)->isGenClkSrcPath()) {
-        // Only one generated clock source path is kept at each pin,
-        // so use the fanins of the master clock path.
-        const Path *master_path = masterClkPath(clk_path);
-        if (master_path)
-          fanins.emplace_back(master_path,
-                              delayAsFloat(clk_path->arrival(), min_max, this)
-                              - delayAsFloat(master_path->arrival(), min_max, this));
-      }
-      else {
-        ClkFaninVisitor visitor(clk_path, this);
-        visitor.visitFaninPaths(clk_vertex, false);
-        fanins = visitor.fanins();
-      }
+    if (hasReconvergentClk(clk_vertex)) {
+      GenclkSrcFaninPred genclk_pred(this);
+      SearchPred *pred = search_->evalPred();
+      if (clk_path->clkInfo(this)->isGenClkSrcPath())
+        pred = &genclk_pred;
+      ClkFaninVisitor visitor(clk_path, pred, this);
+      visitor.visitFaninPaths(clk_vertex, false);
+      fanins = visitor.fanins();
     }
     if (fanins.empty()) {
       const Path *prev_path = clk_path->prevPath();
@@ -415,24 +452,6 @@ CheckCrpr::worstSkew(const Path *src_clk_path,
   }
   worst_skews[{src_clk_path, tgt_clk_path}] = worst_skew;
   return worst_skew;
-}
-
-// Find the master clk path at the same pin as a generated clock source path.
-const Path *
-CheckCrpr::masterClkPath(const Path *genclk_src_path)
-{
-  VertexPathIterator path_iter(genclk_src_path->vertex(this),
-                               genclk_src_path->scene(this),
-                               genclk_src_path->minMax(this),
-                               genclk_src_path->transition(this),
-                               this);
-  while (path_iter.hasNext()) {
-    const Path *path = path_iter.next();
-    if (path->isClock(this)
-        && path->clkEdge(this) == genclk_src_path->clkEdge(this))
-      return path;
-  }
-  return nullptr;
 }
 
 // Positive skew reduces the slack.
