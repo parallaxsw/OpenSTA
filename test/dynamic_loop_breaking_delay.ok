@@ -1,0 +1,26 @@
+B -> Y combinational
+  ^ -> ^ 17.38:17.98
+  v -> v 17.06:17.62
+Startpoint: in0 (input port)
+Endpoint: g2/Y (internal pin)
+Path Group: unconstrained
+Path Type: max
+
+  Delay    Time   Description
+---------------------------------------------------------
+   0.00    0.00 ^ input external delay
+   0.00    0.00 ^ in0 (in)
+  15.44   15.44 ^ g6/Y (AND2x2_ASAP7_75t_R)
+  17.98   33.42 ^ g2/Y (AND2x2_ASAP7_75t_R)
+          33.42   data arrival time
+---------------------------------------------------------
+(Path is unconstrained)
+
+
+B -> Y combinational
+  Disabled by loop
+  ^ -> ^ 17.34:18.11
+  v -> v 17.00:17.61
+B -> Y combinational
+  ^ -> ^ 17.34:18.11
+  v -> v 17.00:17.61

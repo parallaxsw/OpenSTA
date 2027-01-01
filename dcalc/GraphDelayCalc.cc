@@ -108,7 +108,6 @@ DcalcPred::searchThru(Edge *edge,
   return !(role->isTimingCheck()
            || (role == TimingRole::regSetClr()
                && !variables->presetClrArcsEnabled())
-           || edge->isDisabledLoop()
            || sdc->isDisabledConstraint(edge)
            || sdc->isDisabledCondDefault(edge)
            || sta_->isDisabledBidirectInstPath(edge));
@@ -119,6 +118,14 @@ DcalcPred::searchTo(const Vertex *,
                     const Mode *) const
 {
   return true;
+}
+
+// Latch D->Q and disabled loop edge delays are found after all slews are known.
+static bool
+isLatchLoopEdge(const Edge *edge)
+{
+  return edge->role()->isLatchDtoQ()
+    || edge->isDisabledLoop();
 }
 
 class DcalcNonLatchPred : public DcalcPred
@@ -139,7 +146,7 @@ DcalcNonLatchPred::searchThru(Edge *edge,
                               const Mode *mode) const
 {
   return DcalcPred::searchThru(edge, mode)
-    && !edge->role()->isLatchDtoQ();
+    && !isLatchLoopEdge(edge);
 }
 
 ////////////////////////////////////////////////////////////////
@@ -213,7 +220,7 @@ public:
                              const Scene *scene,
                              const MinMax *min_max);
   void findCheckEdgeDelays(Edge *edge);
-  void findLatchEdgeDelays(Edge *edge);
+  void findLatchLoopEdgeDelays(Edge *edge);
 
 protected:
   void seedRootSlew(Vertex *vertex);
@@ -252,6 +259,8 @@ protected:
   void findDriverDelays(Vertex *drvr_vertex,
                         LoadPinIndexMap &load_pin_index_map);
   void enqueueCheckEdges(Vertex *vertex);
+  void enqueueLoopEdges(Vertex *vertex);
+  void enqueueLoopEdge(Edge *edge);
   void findDriverDelays1(Vertex *drvr_vertex,
                          MultiDrvrNet *multi_drvr,
                          const LoadPinIndexMap &load_pin_index_map,
@@ -378,7 +387,7 @@ GraphDelayCalc::delaysInvalid()
   // No need to keep track of incremental updates any more.
   invalid_delays_.clear();
   invalid_check_edges_.clear();
-  invalid_latch_edges_.clear();
+  invalid_latch_loop_edges_.clear();
 }
 
 void
@@ -477,9 +486,9 @@ GraphDelayCalc::findDelays(Level level)
     find_delays_->findCheckEdgeDelays(check_edge);
   invalid_check_edges_.clear();
 
-  for (Edge *latch_edge : invalid_latch_edges_)
-    find_delays_->findLatchEdgeDelays(latch_edge);
-  invalid_latch_edges_.clear();
+  for (Edge *edge : invalid_latch_loop_edges_)
+    find_delays_->findLatchLoopEdgeDelays(edge);
+  invalid_latch_loop_edges_.clear();
 
   delays_exist_ = true;
   debugPrint(debug_, "dcalc_count", 1, "found {} edge delays",
@@ -1074,6 +1083,7 @@ FindDelays::resetDcalcCount()
 void
 FindDelays::visit(Vertex *vertex)
 {
+  enqueueLoopEdges(vertex);
   findVertexDelay(vertex);
 }
 
@@ -1446,8 +1456,31 @@ FindDelays::enqueueCheckEdges(Vertex *vertex)
     while (edge_iter.hasNext()) {
       Edge *edge = edge_iter.next();
       if (edge->role() == TimingRole::latchDtoQ())
-        graph_delay_calc_->invalid_latch_edges_.insert(edge);
+        graph_delay_calc_->invalid_latch_loop_edges_.insert(edge);
     }
+  }
+}
+
+void
+FindDelays::enqueueLoopEdges(Vertex *vertex)
+{
+  if (!levelize_->loops().empty()) {
+    // The edge delay depends on the slew at one end and the load at the other.
+    VertexInEdgeIterator in_edge_iter(vertex, graph_);
+    while (in_edge_iter.hasNext())
+      enqueueLoopEdge(in_edge_iter.next());
+    VertexOutEdgeIterator out_edge_iter(vertex, graph_);
+    while (out_edge_iter.hasNext())
+      enqueueLoopEdge(out_edge_iter.next());
+  }
+}
+
+void
+FindDelays::enqueueLoopEdge(Edge *edge)
+{
+  if (edge->isDisabledLoop() && !edge->isWire()) {
+    LockGuard lock(graph_delay_calc_->invalid_edge_lock_);
+    graph_delay_calc_->invalid_latch_loop_edges_.insert(edge);
   }
 }
 
@@ -1512,7 +1545,7 @@ FindDelays::findDriverDelays1(Vertex *drvr_vertex,
   VertexInEdgeIterator edge_iter(drvr_vertex, graph_);
   while (edge_iter.hasNext()) {
     Edge *edge = edge_iter.next();
-    if (!edge->role()->isLatchDtoQ())
+    if (!isLatchLoopEdge(edge))
       delay_changed |= findDriverEdgeDelays(drvr_vertex, multi_drvr, edge,
                                             load_pin_index_map,
                                             drvr_slew_set, load_slew_set);
@@ -1539,18 +1572,20 @@ FindDelays::initRootSlews(Vertex *vertex)
 }
 
 void
-FindDelays::findLatchEdgeDelays(Edge *edge)
+FindDelays::findLatchLoopEdgeDelays(Edge *edge)
 {
   Vertex *drvr_vertex = edge->to(graph_);
   const Pin *drvr_pin = drvr_vertex->pin();
   Instance *drvr_inst = network_->instance(drvr_pin);
-  debugPrint(debug_, "delay_calc", 2, "find latch D->Q {}",
+  debugPrint(debug_, "delay_calc", 2, "find {} {}",
+             edge->isDisabledLoop() ? "loop" : "latch D->Q",
              sdc_network_->pathName(drvr_inst));
   const LoadPinIndexMap load_pin_index_map =
     graph_delay_calc_->makeLoadPinIndexMap(drvr_vertex);
   RiseFallExists drvr_slew_set = {false, false};
   RiseFallExists load_slew_set = {false, false};
-  bool delay_changed = findDriverEdgeDelays(drvr_vertex, nullptr, edge,
+  MultiDrvrNet *multi_drvr = graph_delay_calc_->multiDrvrNet(drvr_vertex);
+  bool delay_changed = findDriverEdgeDelays(drvr_vertex, multi_drvr, edge,
                                             load_pin_index_map,
                                             drvr_slew_set, load_slew_set);
   if (delay_changed && graph_delay_calc_->observer_)
@@ -1625,9 +1660,11 @@ FindDelays::findDriverArcDelays(Vertex *drvr_vertex,
       for (size_t drvr_idx = 0; drvr_idx < dcalc_args.size(); drvr_idx++) {
         ArcDcalcArg &dcalc_arg = dcalc_args[drvr_idx];
         ArcDcalcResult &dcalc_result = dcalc_results[drvr_idx];
-        delay_changed |= annotateDelaysSlews(dcalc_arg.edge(), dcalc_arg.arc(),
-                                             dcalc_result, load_pin_index_map,
-                                             scene, min_max);
+        if (dcalc_arg.edge() == edge
+            || !isLatchLoopEdge(edge))
+          delay_changed |= annotateDelaysSlews(dcalc_arg.edge(), dcalc_arg.arc(),
+                                               dcalc_result, load_pin_index_map,
+                                               scene, min_max);
       }
     }
     else {
@@ -1786,7 +1823,7 @@ FindDelays::annotateDelaysSlews(Edge *edge,
   bool delay_changed = annotateDelaySlew(edge, arc,
                                          dcalc_result.gateDelay(),
                                          dcalc_result.drvrSlew(), scene, min_max);
-  if (!edge->role()->isLatchDtoQ()) {
+  if (!isLatchLoopEdge(edge)) {
     Vertex *drvr_vertex = edge->to(graph_);
     annotateLoadDelays(drvr_vertex, arc->toEdge()->asRiseFall(),
                        dcalc_result,
@@ -1830,7 +1867,7 @@ FindDelays::annotateDelaySlew(Edge *edge,
   if (annotatedSlew(drvr_vertex, drvr_rf, scene, min_max, annotated_slew))
     graph_->setSlew(drvr_vertex, drvr_rf, ap_index, annotated_slew);
   else if (delayGreater(gate_slew, drvr_slew, min_max, this)
-           && !edge->role()->isLatchDtoQ()
+           && !isLatchLoopEdge(edge)
            && searchThru(edge, arc, scene->sdc()->mode())
            // Constants disable edge cond expression.
            && !scene->sdc()->mode()->sim()->isDisabledCond(edge))

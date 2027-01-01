@@ -196,9 +196,9 @@ protected:
   VertexSet invalid_delays_;
   // Timing check edges with invalid delays.
   EdgeSet invalid_check_edges_;
-  // Latch D->Q edges with invalid delays.
-  EdgeSet invalid_latch_edges_;
-  // shared by invalid_check_edges_ and invalid_latch_edges_
+  // Latch D->Q and disabled loop edges with invalid delays.
+  EdgeSet invalid_latch_loop_edges_;
+  // shared by invalid_check_edges_ and invalid_latch_loop_edges_
   std::mutex invalid_edge_lock_;
   // Owned by GraphDelayCalc, shared by FindDelays.
   SearchPred *search_pred_;
